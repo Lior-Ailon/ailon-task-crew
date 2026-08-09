@@ -182,7 +182,16 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+    if (saving) return;
+    setSaving(true);
+    try {
+      await submitForm(new FormData(e.currentTarget));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitForm(fd: FormData) {
     const payload: Record<string, any> = {};
     for (const f of fields) {
       const v = fd.get(f.name);
