@@ -598,7 +598,9 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
                 </div>
               );
             })}
+          </div>
           )}
+
           <div className="flex items-center justify-center gap-3">
             <Button variant="outline" className="glass" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
               הקודם
