@@ -72,6 +72,15 @@ const DEFAULT_TABLE_COLUMNS: Record<string, string[]> = {
   shelf_products: ["category", "status", "price", "stock"],
 };
 
+function genericTone(value: any): StatusTone {
+  const v = String(value ?? "");
+  if (["done", "completed", "converted", "approved", "active", "accepted", "paid", "implemented"].includes(v)) return "success";
+  if (["in_progress", "contacted", "planning", "sent", "pending", "on_hold", "in_review", "scheduled"].includes(v)) return "warning";
+  if (["lost", "cancelled", "rejected", "expired", "out_of_stock"].includes(v)) return "danger";
+  if (["new", "qualified", "todo"].includes(v)) return "info";
+  return "neutral";
+}
+
 const MONEY_FIELDS = new Set(["amount", "estimated_value", "total", "total_amount", "price", "budget", "cost"]);
 
 const heDate = new Intl.DateTimeFormat("he-IL", { dateStyle: "short" });
@@ -494,7 +503,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
                         if (c === "status" && statusField) {
                           return (
                             <TableCell key={c}>
-                              <StatusPill label={formatValue(statusField, c, item[c])} tone={statusField.options.find((o) => o.value === item[c])?.tone ?? "default"} />
+                              <StatusPill label={formatValue(statusField, c, item[c])} tone={genericTone(item[c])} />
                             </TableCell>
                           );
                         }
