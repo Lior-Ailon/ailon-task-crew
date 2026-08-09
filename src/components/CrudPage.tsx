@@ -666,7 +666,7 @@ function DetailDialog({
                           : "—"
                         : f.type === "textarea"
                           ? <p className="whitespace-pre-wrap">{String(raw)}</p>
-                          : String(raw)}
+                          : formatValue(f, f.name, raw)}
                   </div>
                 </div>
               );
