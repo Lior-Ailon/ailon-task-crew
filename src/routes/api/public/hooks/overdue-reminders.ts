@@ -57,14 +57,13 @@ export const Route = createFileRoute('/api/public/hooks/overdue-reminders')({
               Authorization: `Bearer ${serviceKey}`,
             },
             body: JSON.stringify({
-              template: 'entity-update',
-              to: 'Ailon-Team@ailon-task.com',
-              subject: `מעקב באיחור · ${item.label}: ${item.name ?? '—'}`,
-              props: {
+              templateName: 'entity-update',
+              recipientEmail: 'Ailon-Team@ailon-task.com',
+              idempotencyKey: `overdue-${item.entity_type}-${item.id}-${today}`,
+              templateData: {
                 entityLabel: item.label,
                 action: 'מעקב באיחור',
                 title: item.name ?? '—',
-                entityId: item.id,
                 fields: [
                   {
                     label: 'מועד מעקב',
@@ -74,6 +73,7 @@ export const Route = createFileRoute('/api/public/hooks/overdue-reminders')({
                   },
                   ...(item.follow_up_note ? [{ label: 'הערה', value: String(item.follow_up_note) }] : []),
                 ],
+                actor: 'מערכת',
               },
             }),
           })
