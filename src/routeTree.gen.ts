@@ -40,6 +40,7 @@ import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/l
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 import { Route as ApiV1TableIdRouteImport } from './routes/api/v1/$table/$id'
 import { Route as ApiPublicMeetingsRespondRouteImport } from './routes/api/public/meetings.respond'
+import { Route as ApiPublicHooksOverdueRemindersRouteImport } from './routes/api/public/hooks/overdue-reminders'
 import { Route as ApiPublicHooksEmailDigestRouteImport } from './routes/api/public/hooks/email-digest'
 
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -203,6 +204,12 @@ const ApiPublicMeetingsRespondRoute =
     path: '/api/public/meetings/respond',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksOverdueRemindersRoute =
+  ApiPublicHooksOverdueRemindersRouteImport.update({
+    id: '/api/public/hooks/overdue-reminders',
+    path: '/api/public/hooks/overdue-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksEmailDigestRoute =
   ApiPublicHooksEmailDigestRouteImport.update({
     id: '/api/public/hooks/email-digest',
@@ -237,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/$table': typeof ApiV1TableRouteWithChildren
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/api/public/hooks/email-digest': typeof ApiPublicHooksEmailDigestRoute
+  '/api/public/hooks/overdue-reminders': typeof ApiPublicHooksOverdueRemindersRoute
   '/api/public/meetings/respond': typeof ApiPublicMeetingsRespondRoute
   '/api/v1/$table/$id': typeof ApiV1TableIdRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -270,6 +278,7 @@ export interface FileRoutesByTo {
   '/api/v1/$table': typeof ApiV1TableRouteWithChildren
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/api/public/hooks/email-digest': typeof ApiPublicHooksEmailDigestRoute
+  '/api/public/hooks/overdue-reminders': typeof ApiPublicHooksOverdueRemindersRoute
   '/api/public/meetings/respond': typeof ApiPublicMeetingsRespondRoute
   '/api/v1/$table/$id': typeof ApiV1TableIdRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -305,6 +314,7 @@ export interface FileRoutesById {
   '/api/v1/$table': typeof ApiV1TableRouteWithChildren
   '/lovable/email/suppression': typeof LovableEmailSuppressionRoute
   '/api/public/hooks/email-digest': typeof ApiPublicHooksEmailDigestRoute
+  '/api/public/hooks/overdue-reminders': typeof ApiPublicHooksOverdueRemindersRoute
   '/api/public/meetings/respond': typeof ApiPublicMeetingsRespondRoute
   '/api/v1/$table/$id': typeof ApiV1TableIdRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
@@ -340,6 +350,7 @@ export interface FileRouteTypes {
     | '/api/v1/$table'
     | '/lovable/email/suppression'
     | '/api/public/hooks/email-digest'
+    | '/api/public/hooks/overdue-reminders'
     | '/api/public/meetings/respond'
     | '/api/v1/$table/$id'
     | '/lovable/email/queue/process'
@@ -373,6 +384,7 @@ export interface FileRouteTypes {
     | '/api/v1/$table'
     | '/lovable/email/suppression'
     | '/api/public/hooks/email-digest'
+    | '/api/public/hooks/overdue-reminders'
     | '/api/public/meetings/respond'
     | '/api/v1/$table/$id'
     | '/lovable/email/queue/process'
@@ -407,6 +419,7 @@ export interface FileRouteTypes {
     | '/api/v1/$table'
     | '/lovable/email/suppression'
     | '/api/public/hooks/email-digest'
+    | '/api/public/hooks/overdue-reminders'
     | '/api/public/meetings/respond'
     | '/api/v1/$table/$id'
     | '/lovable/email/queue/process'
@@ -425,6 +438,7 @@ export interface RootRouteChildren {
   ApiV1TableRoute: typeof ApiV1TableRouteWithChildren
   LovableEmailSuppressionRoute: typeof LovableEmailSuppressionRoute
   ApiPublicHooksEmailDigestRoute: typeof ApiPublicHooksEmailDigestRoute
+  ApiPublicHooksOverdueRemindersRoute: typeof ApiPublicHooksOverdueRemindersRoute
   ApiPublicMeetingsRespondRoute: typeof ApiPublicMeetingsRespondRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
@@ -650,6 +664,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMeetingsRespondRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/overdue-reminders': {
+      id: '/api/public/hooks/overdue-reminders'
+      path: '/api/public/hooks/overdue-reminders'
+      fullPath: '/api/public/hooks/overdue-reminders'
+      preLoaderRoute: typeof ApiPublicHooksOverdueRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/email-digest': {
       id: '/api/public/hooks/email-digest'
       path: '/api/public/hooks/email-digest'
@@ -747,6 +768,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1TableRoute: ApiV1TableRouteWithChildren,
   LovableEmailSuppressionRoute: LovableEmailSuppressionRoute,
   ApiPublicHooksEmailDigestRoute: ApiPublicHooksEmailDigestRoute,
+  ApiPublicHooksOverdueRemindersRoute: ApiPublicHooksOverdueRemindersRoute,
   ApiPublicMeetingsRespondRoute: ApiPublicMeetingsRespondRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
@@ -755,13 +777,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
