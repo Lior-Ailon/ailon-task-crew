@@ -57,12 +57,12 @@ export function AppShell() {
   return (
     <div className="min-h-screen flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-64 flex-col fixed inset-y-0 right-0 z-40 glass-strong border-l">
+      <aside className="hidden lg:flex w-64 flex-col fixed inset-y-0 right-0 z-40 glass-elevated border-l">
         <SidebarContent pathname={pathname} onSignOut={handleSignOut} />
       </aside>
 
       {/* Mobile Topbar */}
-      <header className="lg:hidden fixed top-0 inset-x-0 z-40 glass-strong border-b h-14 flex items-center justify-between px-4 gap-2">
+      <header className="lg:hidden fixed top-0 inset-x-0 z-40 glass-elevated border-b h-14 flex items-center justify-between px-4 gap-2">
         <Link to="/dashboard" className="flex items-center gap-2 min-w-0">
           <img src={logoAsset.url} alt="AILON TASK" className="size-9 object-contain shrink-0" />
           <span className="font-bold text-sm tracking-wider text-primary truncate">AILON TASK</span>
@@ -83,7 +83,7 @@ export function AppShell() {
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50">
           <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 right-0 w-72 glass-strong border-l flex flex-col animate-in slide-in-from-right">
+          <aside className="absolute inset-y-0 right-0 w-72 glass-elevated border-l flex flex-col animate-in slide-in-from-right">
             <button
               onClick={() => setMobileOpen(false)}
               className="absolute top-3 left-3 size-9 rounded-lg glass flex items-center justify-center z-10"
@@ -171,7 +171,12 @@ function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
               </div>
             )}
             {items.map((item) => {
-              const active = pathname === item.to;
+              const active =
+                pathname === item.to ||
+                (pathname.startsWith(item.to + "/") &&
+                  !navGroups.some((g) =>
+                    g.items.some((o) => o.to !== item.to && o.to.startsWith(item.to) && pathname.startsWith(o.to)),
+                  ));
               const Icon = item.icon;
               return (
                 <Link

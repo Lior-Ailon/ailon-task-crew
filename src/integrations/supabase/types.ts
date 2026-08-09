@@ -655,6 +655,30 @@ export type Database = {
         }
         Relationships: []
       }
+      overdue_notifications: {
+        Row: {
+          created_at: string
+          entity_id: string
+          entity_type: string
+          id: string
+          notified_on: string
+        }
+        Insert: {
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          id?: string
+          notified_on?: string
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          notified_on?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string

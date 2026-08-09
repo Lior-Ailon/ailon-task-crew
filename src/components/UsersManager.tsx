@@ -118,7 +118,7 @@ export function UsersManager() {
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button className="bg-gradient-to-l from-primary to-accent text-primary-foreground">
+            <Button className="">
               <UserPlus className="size-4" /> משתמש חדש
             </Button>
           </DialogTrigger>
@@ -171,7 +171,7 @@ export function UsersManager() {
               <Button
                 onClick={() => createMut.mutate(form)}
                 disabled={createMut.isPending}
-                className="bg-gradient-to-l from-primary to-accent text-primary-foreground"
+                className=""
               >
                 {createMut.isPending ? "יוצר..." : "צור משתמש"}
               </Button>
@@ -286,7 +286,7 @@ export function UsersManager() {
                 pwUser && passwordMut.mutate({ user_id: pwUser.id, password: newPassword })
               }
               disabled={passwordMut.isPending || newPassword.length < 6}
-              className="bg-gradient-to-l from-primary to-accent text-primary-foreground"
+              className=""
             >
               {passwordMut.isPending ? "מעדכן..." : "עדכן סיסמה"}
             </Button>

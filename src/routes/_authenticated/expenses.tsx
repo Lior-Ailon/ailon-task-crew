@@ -158,7 +158,7 @@ function ExpensesPage() {
         </div>
         <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setEditing(null); setFile(null); } }}>
           <DialogTrigger asChild>
-            <Button className="bg-gradient-to-l from-primary to-accent text-primary-foreground font-semibold">
+            <Button className="font-semibold">
               <Plus className="size-4 ml-1" />
               הוצאה חדשה
             </Button>
@@ -207,7 +207,7 @@ function ExpensesPage() {
                 )}
               </div>
               <DialogFooter className="pt-2">
-                <Button type="submit" disabled={uploading} className="bg-gradient-to-l from-primary to-accent text-primary-foreground font-semibold">
+                <Button type="submit" disabled={uploading} className="font-semibold">
                   {uploading ? "שומר..." : editing ? "שמור שינויים" : "הוסף"}
                 </Button>
               </DialogFooter>

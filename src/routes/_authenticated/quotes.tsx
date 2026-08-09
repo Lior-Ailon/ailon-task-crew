@@ -337,7 +337,7 @@ function QuotesPage() {
         </div>
         <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) resetForm(); }}>
           <DialogTrigger asChild>
-            <Button className="bg-gradient-to-l from-primary to-accent text-primary-foreground font-semibold">
+            <Button className="font-semibold">
               <Plus className="size-4 ml-1" />
               חדש
             </Button>
@@ -488,7 +488,7 @@ function QuotesPage() {
               </div>
 
               <DialogFooter className="pt-2">
-                <Button type="submit" className="bg-gradient-to-l from-primary to-accent text-primary-foreground font-semibold">
+                <Button type="submit" className="font-semibold">
                   {editing ? "שמור שינויים" : "הוסף הצעה"}
                 </Button>
               </DialogFooter>
