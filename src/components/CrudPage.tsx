@@ -494,7 +494,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
                         if (c === "status" && statusField) {
                           return (
                             <TableCell key={c}>
-                              <StatusPill field={statusField} value={item[c]} />
+                              <StatusPill label={formatValue(statusField, c, item[c])} tone={statusField.options.find((o) => o.value === item[c])?.tone ?? "default"} />
                             </TableCell>
                           );
                         }
@@ -549,7 +549,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
                         variant="ghost"
                         className="size-10 sm:size-9"
                         onClick={(e) => { e.stopPropagation(); setEditing(item); setOpen(true); }}
-                        aria-label="×¢×¨×××"
+                        aria-label="עריכה"
                       >
                         <Pencil className="size-4" />
                       </Button>
@@ -559,7 +559,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
                             size="icon"
                             variant="ghost"
                             className="size-10 sm:size-9"
-                            aria-label="×¤×¢××××ª × ××¡×¤××ª"
+                            aria-label="פעולות נוספות"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <MoreHorizontal className="size-4" />
@@ -567,11 +567,11 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                           <DropdownMenuItem
-                            aria-label="××××§×"
+                            aria-label="מחיקה"
                             className="text-destructive focus:text-destructive"
                             onSelect={() => handleDelete(item.id)}
                           >
-                            <Trash2 className="size-4 ml-2" /> ×××§
+                            <Trash2 className="size-4 ml-2" /> מחק
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
