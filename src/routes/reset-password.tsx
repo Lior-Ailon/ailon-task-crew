@@ -84,7 +84,7 @@ function ResetPasswordPage() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-gradient-to-l from-primary to-accent text-primary-foreground font-semibold"
+                className="w-full font-semibold"
               >
                 {loading ? "מעדכן..." : "עדכן סיסמה"}
               </Button>

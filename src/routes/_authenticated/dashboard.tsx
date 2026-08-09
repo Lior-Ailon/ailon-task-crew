@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { UserPlus, Users, FolderKanban, CheckSquare, TrendingUp, Clock, Lightbulb, FileText, CalendarDays, MapPin, Plus, Package, ExternalLink, Bell, LayoutGrid, ChevronRight, ChevronLeft } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,8 +13,6 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogT
 import { MonthlyTargetCard } from "@/components/MonthlyTarget";
 import { toast } from "sonner";
 import logoAsset from "@/assets/ailon-logo.png.asset.json";
-import introVideo from "@/assets/ailon-intro.mp4.asset.json";
-import officeAsset from "@/assets/ailon-office.jpg.asset.json";
 import { getAppIcon } from "@/lib/shelf-product-icons";
 import { LEAD_STATUS_LABEL, LEAD_STATUS_TONE, TASK_STATUS_LABEL, TASK_STATUS_TONE, STATUS_TONE_CLASS, SOFT_OVERDUE } from "@/lib/status-colors";
 import { sendEntityNotification } from "@/lib/email/send-entity-notification";
@@ -123,36 +121,11 @@ function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Compact hero — video desktop-only */}
-      <header className="relative overflow-hidden rounded-3xl glass-strong">
-        <img
-          src={officeAsset.url}
-          alt=""
-          className="absolute inset-0 size-full object-cover"
-        />
-        <video
-          src={introVideo.url}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="none"
-          className="absolute inset-0 size-full object-cover opacity-40 mix-blend-luminosity hidden md:block"
-        />
-        <div className="absolute inset-0 bg-gradient-to-l from-primary/90 via-primary/60 to-primary/20" />
-        <div className="relative z-10 p-3 sm:p-4 flex items-center gap-3 text-white">
-          <img src={logoAsset.url} alt="" className="size-10 sm:size-12 object-contain drop-shadow-lg shrink-0" />
-          <div className="min-w-0">
-            <div className="text-xs tracking-[0.3em] opacity-80">AILON TASK · CRM</div>
-            <h1 className="text-lg sm:text-xl font-extrabold mt-0.5 leading-tight">
-              Dream it. Plan it. <span className="text-accent">Achieve it.</span>
-            </h1>
-          </div>
-        </div>
-      </header>
+      <GreetingBar />
 
       {/* Actionable first: follow-ups, today's meetings, open tasks */}
       <FollowUpsSection />
+
 
       <div className="grid lg:grid-cols-2 gap-4">
         <TodayMeetingsSection />
@@ -183,19 +156,13 @@ function DashboardPage() {
       <MonthlyTargetCard compact />
 
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {stats.map((s, i) => (
+        {stats.map((s) => (
           <Link
             key={s.label}
             to={s.to}
-            className="glass-strong rounded-3xl p-4 sm:p-5 hover:scale-[1.02] transition-transform group"
+            className="glass-strong surface-hover rounded-3xl p-4 sm:p-5 group"
           >
-            <div
-              className="size-10 rounded-xl flex items-center justify-center mb-3 group-hover:glow transition-shadow"
-              style={{
-                background: `linear-gradient(135deg, var(--primary), var(--accent))`,
-                opacity: 0.85 + (i % 2) * 0.1,
-              }}
-            >
+            <div className="size-10 rounded-xl flex items-center justify-center mb-3 bg-primary">
               <s.icon className="size-5 text-primary-foreground" />
             </div>
             <div className="text-3xl font-bold">{s.value}</div>
@@ -203,6 +170,7 @@ function DashboardPage() {
           </Link>
         ))}
       </section>
+
 
       {/* Secondary content */}
       <div className="grid lg:grid-cols-2 gap-4">
@@ -268,16 +236,64 @@ function DashboardPage() {
 
       <MeetingsCalendarSection />
 
-      {/* Quote at the very bottom, subtle */}
-      <blockquote className="glass rounded-3xl p-4 text-center border-s-2 border-accent/40 opacity-80">
-        <p className="text-sm italic text-muted-foreground">
-          "מה שלא ניתן למדוד לא ניתן לנהל, ומה שלא ניתן לנהל לא ניתן לשפר"
-        </p>
-        <footer className="mt-1 text-xs text-muted-foreground/80">— פיטר דרוקר</footer>
-      </blockquote>
     </div>
   );
 }
+
+function GreetingBar() {
+  const now = new Date();
+  const hour = now.getHours();
+  const greeting = hour < 12 ? "בוקר טוב" : hour < 18 ? "צהריים טובים" : "ערב טוב";
+  const dateLabel = now.toLocaleDateString("he-IL", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  const { data: summary } = useQuery({
+    queryKey: ["dashboard-greeting-summary"],
+    queryFn: async () => {
+      const nowIso = new Date().toISOString();
+      const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+      const dayEnd = new Date(); dayEnd.setHours(23, 59, 59, 999);
+
+      const [leadsRes, customersRes, meetingsRes, tasksRes] = await Promise.all([
+        supabase.from("leads").select("*", { count: "exact", head: true }).lt("next_follow_up_at", nowIso),
+        supabase.from("customers").select("*", { count: "exact", head: true }).lt("next_follow_up_at", nowIso),
+        supabase.from("meetings").select("*", { count: "exact", head: true })
+          .eq("status", "scheduled")
+          .gte("start_time", dayStart.toISOString())
+          .lte("start_time", dayEnd.toISOString()),
+        supabase.from("tasks").select("*", { count: "exact", head: true }).neq("status", "done"),
+      ]);
+      return {
+        overdue: (leadsRes.count ?? 0) + (customersRes.count ?? 0),
+        meetings: meetingsRes.count ?? 0,
+        tasks: tasksRes.count ?? 0,
+      };
+    },
+  });
+
+  return (
+    <header className="rounded-2xl bg-primary text-primary-foreground px-4 py-3 max-h-[72px] flex items-center gap-3 overflow-hidden">
+      <img src={logoAsset.url} alt="" className="size-10 object-contain shrink-0" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2 min-w-0">
+          <h1 className="text-base sm:text-lg font-bold truncate">{greeting}</h1>
+          <span className="text-xs opacity-80 truncate hidden sm:inline">{dateLabel}</span>
+        </div>
+        <p className="text-xs opacity-90 truncate">
+          {summary
+            ? `${summary.overdue} מעקבים באיחור · ${summary.meetings} פגישות היום · ${summary.tasks} משימות פתוחות`
+            : "טוען נתונים..."}
+        </p>
+      </div>
+    </header>
+  );
+}
+
+
 
 function TodayMeetingsSection() {
   const { data: meetings = [] } = useQuery({
@@ -368,28 +384,8 @@ function FollowUpsSection() {
   const overdue = combined.filter((x) => x.next_follow_up_at < nowIso);
   const upcoming = combined.filter((x) => x.next_follow_up_at >= nowIso);
 
-  // Overdue follow-ups trigger an immediate team email (once per item per day).
-  useEffect(() => {
-    if (overdue.length === 0 || typeof window === "undefined") return;
-    const today = new Date().toISOString().slice(0, 10);
-    for (const item of overdue) {
-      const key = `overdue-notified:${item.kind}:${item.id}:${today}`;
-      if (localStorage.getItem(key)) continue;
-      localStorage.setItem(key, "1");
-      sendEntityNotification({
-        entityLabel: item.kind === "customer" ? "לקוח" : "ליד",
-        action: "מעקב באיחור",
-        title: item.name ?? "—",
-        entityId: item.id,
-        immediate: true,
-        fields: [
-          { label: "מועד מעקב", value: new Date(item.next_follow_up_at).toLocaleDateString("he-IL") },
-          ...(item.follow_up_note ? [{ label: "הערה", value: String(item.follow_up_note) }] : []),
-        ],
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overdue.map((o) => o.id).join(",")]);
+  // Overdue follow-up emails are sent by the scheduled server-side job.
+
 
   return (
     <section className="glass-strong rounded-3xl p-5">
@@ -548,10 +544,13 @@ function MeetingsCalendarSection() {
                     <>
                       <span className={cn("font-medium", isToday && "text-accent")}>{cell.date.getDate()}</span>
                       {cell.events.length > 0 && (
-                        <div className="mt-auto flex flex-wrap gap-0.5">
-                          {cell.events.slice(0, 3).map((e: any) => (
-                            <span key={e.id} className="size-1.5 rounded-full bg-primary" title={e.title} />
-                          ))}
+                        <div className="mt-auto flex justify-end">
+                          <span
+                            className="min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-xs font-semibold leading-4 text-center"
+                            title={cell.events.map((e: any) => e.title).join(", ")}
+                          >
+                            {cell.events.length}
+                          </span>
                         </div>
                       )}
                     </>

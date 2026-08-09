@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Plus, Pencil, Trash2, Search, MoreHorizontal } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, MoreHorizontal, Table2, LayoutGrid } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { UserTagsInput } from "@/components/UserTagsInput";
 import { toast } from "sonner";
 import { sendEntityNotification, labelForTable } from "@/lib/email/send-entity-notification";
@@ -50,20 +52,85 @@ export interface CrudPageProps {
   onAfterSave?: (event: "created" | "updated", payload: any, previous: any | null) => void;
   filterItems?: (item: any) => boolean;
   onCardClick?: (item: any) => void;
+  /** Columns for the table view; falls back to sensible per-entity defaults. */
+  tableColumns?: string[];
 }
 
 const PAGE_SIZE = 24;
 type SortKey = "newest" | "oldest" | "name";
+type ViewMode = "table" | "cards";
 
-export function CrudPage({ title, subtitle, table, fields, renderCard, searchKeys = ["name", "title"], extraHeader, orderBy = "created_at", onAfterSave, filterItems, onCardClick }: CrudPageProps) {
+const DEFAULT_TABLE_COLUMNS: Record<string, string[]> = {
+  leads: ["company", "status", "estimated_value", "next_follow_up_at"],
+  customers: ["company", "email", "phone", "next_follow_up_at"],
+  projects: ["status", "budget", "start_date", "end_date"],
+  tasks: ["status", "priority", "due_date"],
+  meetings: ["start_time", "status", "location"],
+  ideas: ["category", "status", "priority"],
+  subscriptions: ["plan_name", "price", "billing_cycle", "status"],
+  quotes: ["quote_number", "status", "total_amount", "valid_until"],
+  shelf_products: ["category", "status", "price", "stock"],
+};
+
+function genericTone(value: any): StatusTone {
+  const v = String(value ?? "");
+  if (["done", "completed", "converted", "approved", "active", "accepted", "paid", "implemented"].includes(v)) return "success";
+  if (["in_progress", "contacted", "planning", "sent", "pending", "on_hold", "in_review", "scheduled"].includes(v)) return "warning";
+  if (["lost", "cancelled", "rejected", "expired", "out_of_stock"].includes(v)) return "danger";
+  if (["new", "qualified", "todo"].includes(v)) return "info";
+  return "neutral";
+}
+
+const MONEY_FIELDS = new Set(["amount", "estimated_value", "total", "total_amount", "price", "budget", "cost"]);
+
+const heDate = new Intl.DateTimeFormat("he-IL", { dateStyle: "short" });
+const heDateTime = new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeStyle: "short" });
+const heMoney = new Intl.NumberFormat("he-IL", { style: "currency", currency: "ILS", maximumFractionDigits: 0 });
+
+function formatValue(field: FieldDef | undefined, name: string, raw: any): string {
+  if (raw === null || raw === undefined || raw === "") return "\u2014";
+  if (field?.type === "select") return field.options.find((o) => o.value === raw)?.label ?? String(raw);
+  if (Array.isArray(raw)) return raw.length ? raw.join(", ") : "\u2014";
+  if (field?.type === "date") return heDate.format(new Date(String(raw)));
+  if (field?.type === "datetime-local") return heDateTime.format(new Date(String(raw)));
+  if (MONEY_FIELDS.has(name) && typeof raw === "number") return heMoney.format(raw);
+  if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}(T|$)/.test(raw)) {
+    const d = new Date(raw);
+    if (!Number.isNaN(d.getTime())) return raw.includes("T") ? heDateTime.format(d) : heDate.format(d);
+  }
+  if (typeof raw === "boolean") return "\u05db\u05df";
+  return String(raw);
+}
+
+export function CrudPage({ title, subtitle, table, fields, renderCard, searchKeys = ["name", "title"], extraHeader, orderBy = "created_at", onAfterSave, filterItems, onCardClick, tableColumns }: CrudPageProps) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [viewing, setViewing] = useState<any>(null);
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("__all__");
   const [sortKey, setSortKey] = useState<SortKey>("newest");
-  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [page, setPage] = useState(0);
+  const [view, setView] = useState<ViewMode>("cards");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const stored = localStorage.getItem(`crud-view:${table}`) as ViewMode | null;
+    if (stored === "table" || stored === "cards") setView(stored);
+    else setView(window.matchMedia("(min-width: 1024px)").matches ? "table" : "cards");
+  }, [table]);
+
+  function changeView(v: ViewMode) {
+    setView(v);
+    if (typeof window !== "undefined") localStorage.setItem(`crud-view:${table}`, v);
+  }
+
+  useEffect(() => {
+    const t = setTimeout(() => { setDebouncedSearch(search); setPage(0); }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
   const statusField = useMemo(
     () => fields.find((f) => f.name === "status" && f.type === "select") as
@@ -77,41 +144,54 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
     [searchKeys],
   );
 
-  const { data: items = [], isLoading } = useQuery({
-    queryKey: [table],
+  const query = useQuery({
+    queryKey: [table, "list", { search: debouncedSearch, statusFilter, sortKey, page }],
     queryFn: async () => {
-      const { data, error } = await supabase.from(table).select("*").order(orderBy, { ascending: false });
+      let q: any = supabase.from(table).select("*", { count: "exact" });
+      if (statusFilter !== "__all__") q = q.eq("status", statusFilter);
+      if (debouncedSearch) {
+        const safe = debouncedSearch.replace(/[,()]/g, " ").trim();
+        if (safe) q = q.or(searchKeys.map((k) => `${k}.ilike.%${safe}%`).join(","));
+      }
+      if (sortKey === "name") q = q.order(nameKey, { ascending: true });
+      else q = q.order(orderBy, { ascending: sortKey === "oldest" });
+      const { data, error, count } = await q.range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
       if (error) throw error;
-      return data;
+      return { rows: (data ?? []) as any[], count: count ?? 0 };
     },
+    placeholderData: (prev) => prev,
   });
 
-  const filtered = (items as any[]).filter((it: any) => {
-    if (filterItems && !filterItems(it)) return false;
-    if (statusFilter !== "__all__" && it.status !== statusFilter) return false;
-    if (!search) return true;
-    const q = search.toLowerCase();
-    return searchKeys.some((k) => String(it[k] ?? "").toLowerCase().includes(q));
-  });
+  const isLoading = query.isLoading;
+  const totalCount = query.data?.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const visible = useMemo(
+    () => (query.data?.rows ?? []).filter((it: any) => (filterItems ? filterItems(it) : true)),
+    [query.data, filterItems],
+  );
 
-  const sorted = useMemo(() => {
-    const arr = [...filtered];
-    if (sortKey === "name") {
-      arr.sort((a, b) => String(a[nameKey] ?? "").localeCompare(String(b[nameKey] ?? ""), "he"));
-    } else if (sortKey === "oldest") {
-      arr.sort((a, b) => new Date(a[orderBy] ?? 0).getTime() - new Date(b[orderBy] ?? 0).getTime());
-    } else {
-      arr.sort((a, b) => new Date(b[orderBy] ?? 0).getTime() - new Date(a[orderBy] ?? 0).getTime());
-    }
-    return arr;
-  }, [filtered, sortKey, nameKey, orderBy]);
-
-  const visible = sorted.slice(0, visibleCount);
-
+  const columnNames = useMemo(() => {
+    const preset = tableColumns ?? DEFAULT_TABLE_COLUMNS[table] ?? [];
+    const known = preset.filter((c) => fields.some((f) => f.name === c));
+    if (known.length >= 3) return known.slice(0, 4);
+    const fallback = fields
+      .filter((f) => f.name !== nameKey && f.type !== "textarea" && f.type !== "duration")
+      .map((f) => f.name);
+    return Array.from(new Set([...known, ...fallback])).slice(0, 4);
+  }, [tableColumns, table, fields, nameKey]);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const fd = new FormData(e.currentTarget);
+    if (saving) return;
+    setSaving(true);
+    try {
+      await submitForm(new FormData(e.currentTarget));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitForm(fd: FormData) {
     const payload: Record<string, any> = {};
     for (const f of fields) {
       const v = fd.get(f.name);
@@ -217,7 +297,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
   async function handleDelete(id: string) {
     const ok = await confirmDialog({ title: "מחיקה", description: "האם למחוק את הרשומה?", confirmText: "מחק", destructive: true });
     if (!ok) return;
-    const target = items.find((it: any) => it.id === id);
+    const target = (query.data?.rows ?? []).find((it: any) => it.id === id);
     const { error } = await supabase.from(table).delete().eq("id", id);
     if (error) return toast.error(error.message);
     toast.success("נמחק");
@@ -235,7 +315,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
         </div>
         <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setEditing(null); }}>
           <DialogTrigger asChild>
-            <Button className="bg-gradient-to-l from-primary to-accent text-primary-foreground font-semibold">
+            <Button className="font-semibold">
               <Plus className="size-4 ml-1" />
               חדש
             </Button>
@@ -305,11 +385,12 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
                 </div>
               ))}
               <DialogFooter className="pt-2">
-                <Button type="submit" className="bg-gradient-to-l from-primary to-accent text-primary-foreground font-semibold">
-                  {editing ? "שמור שינויים" : "הוסף"}
+                <Button type="submit" className="font-semibold" disabled={saving}>
+                  {saving ? "שומר..." : editing ? "שמור שינויים" : "הוסף"}
                 </Button>
               </DialogFooter>
             </form>
+
           </DialogContent>
         </Dialog>
       </header>
@@ -322,12 +403,12 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
           <Input
             placeholder="חיפוש..."
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setVisibleCount(PAGE_SIZE); }}
+            onChange={(e) => setSearch(e.target.value)}
             className="pr-10 glass"
           />
         </div>
         {statusField && (
-          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setVisibleCount(PAGE_SIZE); }}>
+          <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(0); }}>
             <SelectTrigger className="w-full sm:w-44 glass" aria-label="סינון סטטוס">
               <SelectValue placeholder="סטטוס" />
             </SelectTrigger>
@@ -339,7 +420,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
             </SelectContent>
           </Select>
         )}
-        <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
+        <Select value={sortKey} onValueChange={(v) => { setSortKey(v as SortKey); setPage(0); }}>
           <SelectTrigger className="w-full sm:w-40 glass" aria-label="מיון">
             <SelectValue />
           </SelectTrigger>
@@ -349,16 +430,120 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
             <SelectItem value="name">לפי שם</SelectItem>
           </SelectContent>
         </Select>
+        <div className="flex rounded-xl border border-border overflow-hidden shrink-0">
+          <Button
+            type="button"
+            variant={view === "table" ? "default" : "ghost"}
+            className="rounded-none h-10 px-3"
+            onClick={() => changeView("table")}
+            aria-label="תצוגת טבלה"
+            aria-pressed={view === "table"}
+          >
+            <Table2 className="size-4" />
+          </Button>
+          <Button
+            type="button"
+            variant={view === "cards" ? "default" : "ghost"}
+            className="rounded-none h-10 px-3"
+            onClick={() => changeView("cards")}
+            aria-label="תצוגת כרטיסים"
+            aria-pressed={view === "cards"}
+          >
+            <LayoutGrid className="size-4" />
+          </Button>
+        </div>
       </div>
 
+
+
       {isLoading ? (
-        <div className="text-center py-12 text-muted-foreground">טוען...</div>
-      ) : sorted.length === 0 ? (
+        view === "table" ? (
+          <div className="glass-strong rounded-3xl p-4 space-y-3">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-4">
+                <Skeleton className="h-4 w-1/4" />
+                <Skeleton className="h-4 w-1/6" />
+                <Skeleton className="h-4 w-1/6" />
+                <Skeleton className="h-4 flex-1" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="glass-strong rounded-3xl p-5 space-y-3">
+                <Skeleton className="h-5 w-2/3" />
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-4 w-1/3" />
+              </div>
+            ))}
+          </div>
+        )
+      ) : visible.length === 0 ? (
         <div className="glass-strong rounded-3xl p-12 text-center">
           <p className="text-muted-foreground">{search || statusFilter !== "__all__" ? "לא נמצאו תוצאות" : "אין נתונים עדיין. הוסף ראשון!"}</p>
         </div>
       ) : (
         <>
+          {view === "table" ? (
+            <div className="glass-strong rounded-3xl overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-start">{fields.find((f) => f.name === nameKey)?.label ?? "שם"}</TableHead>
+                    {columnNames.map((c) => (
+                      <TableHead key={c} className="text-start">
+                        {fields.find((f) => f.name === c)?.label ?? c}
+                      </TableHead>
+                    ))}
+                    <TableHead className="w-24" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {visible.map((item: any) => (
+                    <TableRow
+                      key={item.id}
+                      className="cursor-pointer"
+                      onClick={() => (onCardClick ? onCardClick(item) : setViewing(item))}
+                    >
+                      <TableCell className="font-medium">{item[nameKey] ?? "—"}</TableCell>
+                      {columnNames.map((c) => {
+                        const f = fields.find((x) => x.name === c);
+                        if (c === "status" && statusField) {
+                          return (
+                            <TableCell key={c}>
+                              <StatusPill label={formatValue(statusField, c, item[c])} tone={genericTone(item[c])} />
+                            </TableCell>
+                          );
+                        }
+                        return <TableCell key={c} className="text-xs">{formatValue(f, c, item[c])}</TableCell>;
+                      })}
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <div className="flex gap-1">
+                          <Button size="icon" variant="ghost" className="size-10 sm:size-9" aria-label="עריכה"
+                            onClick={() => { setEditing(item); setOpen(true); }}>
+                            <Pencil className="size-4" />
+                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button size="icon" variant="ghost" className="size-10 sm:size-9" aria-label="פעולות נוספות">
+                                <MoreHorizontal className="size-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => handleDelete(item.id)}>
+                                <Trash2 className="size-4 ml-2" /> מחק
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {visible.map((item: any) => {
               const handleActivate = () => {
@@ -414,18 +599,22 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
               );
             })}
           </div>
-          {visibleCount < sorted.length && (
-            <div className="flex justify-center">
-              <Button variant="outline" className="glass" onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}>
-                טען עוד ({sorted.length - visibleCount})
-              </Button>
-            </div>
           )}
-          <p className="text-xs text-muted-foreground text-center">
-            מציג {visible.length} מתוך {sorted.length}
-          </p>
+
+          <div className="flex items-center justify-center gap-3">
+            <Button variant="outline" className="glass" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+              הקודם
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              עמוד {page + 1} מתוך {totalPages} · {totalCount} רשומות
+            </span>
+            <Button variant="outline" className="glass" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
+              הבא
+            </Button>
+          </div>
         </>
       )}
+
 
       <DetailDialog
         item={viewing}
@@ -479,7 +668,7 @@ function DetailDialog({
                           : "—"
                         : f.type === "textarea"
                           ? <p className="whitespace-pre-wrap">{String(raw)}</p>
-                          : String(raw)}
+                          : formatValue(f, f.name, raw)}
                   </div>
                 </div>
               );
@@ -488,7 +677,7 @@ function DetailDialog({
         )}
         <DialogFooter className="pt-2">
           <Button variant="outline" onClick={onClose}>סגור</Button>
-          <Button onClick={onEdit} className="bg-gradient-to-l from-primary to-accent text-primary-foreground font-semibold">
+          <Button onClick={onEdit} className="font-semibold">
             <Pencil className="size-4 ml-1" /> עריכה
           </Button>
         </DialogFooter>
@@ -532,7 +721,7 @@ function DurationPicker({
             type="button"
             size="sm"
             variant={value === o.value ? "default" : "outline"}
-            className={value === o.value ? "bg-gradient-to-l from-primary to-accent text-primary-foreground" : "glass"}
+            className={value === o.value ? "" : "glass"}
             onClick={() => setValue(o.value)}
           >
             {o.label}
