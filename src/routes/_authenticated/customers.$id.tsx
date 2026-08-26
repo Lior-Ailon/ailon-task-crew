@@ -123,10 +123,10 @@ function CustomerDetailPage() {
 
       {/* KPIs */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KPI icon={TrendingUp} label="סה״כ הכנסות" value={`₪${totalIncome.toLocaleString()}`} color="from-emerald-400 to-teal-500" />
-        <KPI icon={FolderKanban} label="פרויקטים פעילים" value={openProjects} color="from-cyan-400 to-blue-500" />
-        <KPI icon={Repeat} label="מנויים פעילים" value={activeSubs} color="from-violet-400 to-fuchsia-500" />
-        <KPI icon={Receipt} label="הצעות מחיר" value={quotes.data?.length ?? 0} color="from-sky-400 to-indigo-500" />
+        <KPI icon={TrendingUp} label="סה״כ הכנסות" value={`₪${totalIncome.toLocaleString()}`} color="from-primary to-accent" />
+        <KPI icon={FolderKanban} label="פרויקטים פעילים" value={openProjects} color="from-accent to-primary" />
+        <KPI icon={Repeat} label="מנויים פעילים" value={activeSubs} color="from-primary to-accent" />
+        <KPI icon={Receipt} label="הצעות מחיר" value={quotes.data?.length ?? 0} color="from-accent to-primary" />
       </section>
 
       {/* Two-col: Projects + Quotes */}
