@@ -59,6 +59,9 @@ function SettingsPage() {
         <TabsContent value="api" className="mt-6 space-y-4">
           <ApiKeysManager />
         </TabsContent>
+        <TabsContent value="backup" className="mt-6 space-y-4">
+          <DataBackup />
+        </TabsContent>
       </Tabs>
     </div>
   );
