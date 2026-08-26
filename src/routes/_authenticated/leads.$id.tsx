@@ -74,7 +74,7 @@ function LeadDetailPage() {
       </Link>
 
       <header className="glass-strong rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center gap-4">
-        <div className="size-16 rounded-2xl bg-gradient-to-br from-fuchsia-500 to-purple-500 flex items-center justify-center text-2xl font-bold text-white shrink-0">
+        <div className="size-16 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center text-2xl font-bold text-white shrink-0">
           {l.name?.[0] ?? "?"}
         </div>
         <div className="min-w-0 flex-1">
@@ -105,7 +105,7 @@ function LeadDetailPage() {
 
       {l.next_follow_up_at && (
         <div className={`glass-strong rounded-3xl p-4 border-s-4 flex items-start gap-3 ${
-          (followUpDays ?? 0) < 0 ? "border-red-500" : (followUpDays ?? 0) <= 2 ? "border-amber-500" : "border-accent"
+          (followUpDays ?? 0) < 0 ? "border-danger" : (followUpDays ?? 0) <= 2 ? "border-warning" : "border-accent"
         }`}>
           <Bell className="size-5 mt-0.5 shrink-0 text-accent" />
           <div className="min-w-0">
@@ -119,8 +119,8 @@ function LeadDetailPage() {
       )}
 
       {l.status === "lost" && l.lost_reason && (
-        <div className="glass-strong rounded-3xl p-4 border-s-4 border-red-500 flex items-start gap-3">
-          <XCircle className="size-5 mt-0.5 shrink-0 text-red-500" />
+        <div className="glass-strong rounded-3xl p-4 border-s-4 border-danger flex items-start gap-3">
+          <XCircle className="size-5 mt-0.5 shrink-0 text-danger" />
           <div className="min-w-0">
             <div className="font-semibold text-sm">סיבת אובדן: {LOST_REASON_LABEL[l.lost_reason] ?? l.lost_reason}</div>
             {l.lost_reason_note && <p className="text-sm text-muted-foreground mt-1">{l.lost_reason_note}</p>}

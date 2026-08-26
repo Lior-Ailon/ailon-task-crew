@@ -219,11 +219,11 @@ function ExpensesPage() {
       <div className="grid sm:grid-cols-2 gap-3">
         <div className="glass-strong rounded-3xl p-4 flex items-center justify-between">
           <span className="text-sm text-muted-foreground">סה״כ הוצאות שנרשמו</span>
-          <span className="text-2xl font-bold text-red-600">₪{total.toLocaleString()}</span>
+          <span className="text-2xl font-bold text-danger">₪{total.toLocaleString()}</span>
         </div>
         <div className="glass-strong rounded-3xl p-4 flex items-center justify-between">
           <span className="text-sm text-muted-foreground">צפי עד סוף השנה ({new Date().getFullYear()})</span>
-          <span className="text-2xl font-bold text-red-600">₪{projectedTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+          <span className="text-2xl font-bold text-danger">₪{projectedTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
         </div>
       </div>
 
@@ -277,7 +277,7 @@ function ExpensesPage() {
                   <span className="text-xs text-muted-foreground">אין קבלה</span>
                 )}
                 <div className="text-left">
-                  <span className="text-lg font-bold text-red-600 block">₪{Number(item.amount ?? 0).toLocaleString()}</span>
+                  <span className="text-lg font-bold text-danger block">₪{Number(item.amount ?? 0).toLocaleString()}</span>
                   <span className="text-[10px] text-muted-foreground flex items-center gap-1 justify-end">
                     <Repeat className="size-3" />
                     {item.recurrence === "monthly" ? "חודשי" : item.recurrence === "yearly" ? "שנתי" : "חד פעמי"}

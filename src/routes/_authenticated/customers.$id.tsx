@@ -108,7 +108,7 @@ function CustomerDetailPage() {
       {/* Follow-up banner */}
       {c.next_follow_up_at && (
         <div className={`glass-strong rounded-3xl p-4 border-s-4 flex items-start gap-3 ${
-          (followUpDays ?? 0) < 0 ? "border-red-500" : (followUpDays ?? 0) <= 2 ? "border-amber-500" : "border-accent"
+          (followUpDays ?? 0) < 0 ? "border-danger" : (followUpDays ?? 0) <= 2 ? "border-warning" : "border-accent"
         }`}>
           <Bell className="size-5 mt-0.5 shrink-0 text-accent" />
           <div className="min-w-0">
@@ -243,7 +243,7 @@ function KPI({ icon: Icon, label, value, color }: any) {
   return (
     <div className="glass-strong rounded-3xl p-4">
       <div className={`size-10 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center mb-3`}>
-        <Icon className="size-5 text-white" />
+        <Icon className="size-5 text-primary-foreground" />
       </div>
       <div className="text-2xl font-bold">{value}</div>
       <div className="text-xs text-muted-foreground mt-1">{label}</div>

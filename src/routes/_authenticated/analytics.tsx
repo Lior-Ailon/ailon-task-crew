@@ -250,7 +250,7 @@ function KPI({ icon: Icon, label, value, sub, color }: any) {
   return (
     <div className="glass-strong rounded-3xl p-4">
       <div className={`size-10 rounded-xl bg-gradient-to-br ${color} flex items-center justify-center mb-3`}>
-        <Icon className="size-5 text-white" />
+        <Icon className="size-5 text-primary-foreground" />
       </div>
       <div className="text-2xl font-bold">{value}</div>
       <div className="text-xs text-muted-foreground mt-1">{label}</div>

@@ -248,14 +248,14 @@ function LeadsPage() {
               )}
               {followUpDate && (
                 <div className={`mt-2 inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full ${
-                  isOverdue ? "bg-red-100 text-red-700 border border-red-200" : "bg-amber-100 text-amber-700 border border-amber-200"
+                  isOverdue ? "tone-danger" : "tone-warning"
                 }`}>
                   <Bell className="size-3" />
                   מעקב: {followUpDate.toLocaleDateString("he-IL")}
                 </div>
               )}
               {item.status === "lost" && item.lost_reason && (
-                <div className="mt-2 inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full bg-red-50 text-red-700 border border-red-200">
+                <div className="mt-2 inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-full tone-danger">
                   <XCircle className="size-3" /> {LOST_REASON_LABEL[item.lost_reason] ?? item.lost_reason}
                 </div>
               )}

@@ -269,7 +269,7 @@ function TasksPage() {
             <Button
               size="sm"
               onClick={() => markDone(item)}
-              className="w-full mt-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              className="w-full mt-3 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
             >
               <Check className="size-4 ml-1" />
               בוצע
