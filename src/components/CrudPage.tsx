@@ -399,7 +399,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
 
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
-          <Search className="size-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Search className="size-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="חיפוש..."
             value={search}
