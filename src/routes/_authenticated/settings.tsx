@@ -4,8 +4,9 @@ import { UsersManager } from "@/components/UsersManager";
 import { TeamsConnectCard } from "@/components/TeamsConnectCard";
 import { MonthlyTargetEditor } from "@/components/MonthlyTarget";
 import { NotificationSettings } from "@/components/NotificationSettings";
-import { ShieldCheck, Settings as SettingsIcon, Plug, Target, KeyRound, Bell } from "lucide-react";
+import { ShieldCheck, Settings as SettingsIcon, Plug, Target, KeyRound, Bell, DatabaseBackup } from "lucide-react";
 import { ApiKeysManager } from "@/components/ApiKeysManager";
+import { DataBackup } from "@/components/DataBackup";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   ssr: false,
@@ -39,6 +40,9 @@ function SettingsPage() {
           <TabsTrigger value="api" className="gap-2">
             <KeyRound className="size-4" /> API
           </TabsTrigger>
+          <TabsTrigger value="backup" className="gap-2">
+            <DatabaseBackup className="size-4" /> גיבוי
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="users" className="mt-6">
           <UsersManager />
@@ -54,6 +58,9 @@ function SettingsPage() {
         </TabsContent>
         <TabsContent value="api" className="mt-6 space-y-4">
           <ApiKeysManager />
+        </TabsContent>
+        <TabsContent value="backup" className="mt-6 space-y-4">
+          <DataBackup />
         </TabsContent>
       </Tabs>
     </div>

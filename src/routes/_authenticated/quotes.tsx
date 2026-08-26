@@ -359,19 +359,19 @@ function QuotesPage() {
                     <SelectContent>
                       <SelectItem value="__none__">— ללא —</SelectItem>
                       {customers.length > 0 && (
-                        <div className="px-2 py-1 text-[10px] font-semibold text-emerald-600 uppercase">לקוחות</div>
+                        <div className="px-2 py-1 text-[10px] font-semibold text-success uppercase">לקוחות</div>
                       )}
                       {customers.map((c: any) => (
                         <SelectItem key={`c-${c.id}`} value={`customer:${c.id}`}>
-                          <span className="text-emerald-600 font-medium">● {c.name || "(ללא שם)"}</span>
+                          <span className="text-success font-medium">● {c.name || "(ללא שם)"}</span>
                         </SelectItem>
                       ))}
                       {leads.length > 0 && (
-                        <div className="px-2 py-1 text-[10px] font-semibold text-red-600 uppercase">לידים</div>
+                        <div className="px-2 py-1 text-[10px] font-semibold text-danger uppercase">לידים</div>
                       )}
                       {leads.map((l: any) => (
                         <SelectItem key={`l-${l.id}`} value={`lead:${l.id}`}>
-                          <span className="text-red-600 font-medium">● {l.name || "(ללא שם)"}</span>
+                          <span className="text-danger font-medium">● {l.name || "(ללא שם)"}</span>
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -518,7 +518,7 @@ function QuotesPage() {
           {filtered.map((item: any) => {
             const mods: QuoteModule[] = Array.isArray(item.modules) ? item.modules : [];
             const c = contactInfo(item);
-            const contactColor = c.kind === "lead" ? "text-red-600" : c.kind === "customer" ? "text-emerald-600" : "";
+            const contactColor = c.kind === "lead" ? "text-danger" : c.kind === "customer" ? "text-success" : "";
             return (
               <article
                 key={item.id}

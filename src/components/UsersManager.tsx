@@ -186,7 +186,7 @@ export function UsersManager() {
         <div className="glass-strong rounded-3xl overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-muted/40">
-              <tr className="text-right">
+              <tr className="text-start">
                 <th className="p-3 font-semibold">שם</th>
                 <th className="p-3 font-semibold">אימייל</th>
                 <th className="p-3 font-semibold">הרשאה</th>

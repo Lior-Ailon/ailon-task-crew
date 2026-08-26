@@ -316,7 +316,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
         <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setEditing(null); }}>
           <DialogTrigger asChild>
             <Button className="font-semibold">
-              <Plus className="size-4 ml-1" />
+              <Plus className="size-4 me-1" />
               חדש
             </Button>
           </DialogTrigger>
@@ -399,12 +399,12 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
 
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">
-          <Search className="size-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Search className="size-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="חיפוש..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pr-10 glass"
+            className="ps-10 glass"
           />
         </div>
         {statusField && (
@@ -532,7 +532,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => handleDelete(item.id)}>
-                                <Trash2 className="size-4 ml-2" /> מחק
+                                <Trash2 className="size-4 me-2" /> מחק
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -589,7 +589,7 @@ export function CrudPage({ title, subtitle, table, fields, renderCard, searchKey
                             className="text-destructive focus:text-destructive"
                             onSelect={() => handleDelete(item.id)}
                           >
-                            <Trash2 className="size-4 ml-2" /> מחק
+                            <Trash2 className="size-4 me-2" /> מחק
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -678,7 +678,7 @@ function DetailDialog({
         <DialogFooter className="pt-2">
           <Button variant="outline" onClick={onClose}>סגור</Button>
           <Button onClick={onEdit} className="font-semibold">
-            <Pencil className="size-4 ml-1" /> עריכה
+            <Pencil className="size-4 me-1" /> עריכה
           </Button>
         </DialogFooter>
       </DialogContent>

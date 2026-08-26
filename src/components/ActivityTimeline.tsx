@@ -11,10 +11,10 @@ interface Props {
 }
 
 const actionMeta: Record<string, { label: string; icon: any; color: string }> = {
-  created: { label: "נוצר", icon: Plus, color: "bg-emerald-500/20 text-emerald-600" },
-  updated: { label: "עודכן", icon: Pencil, color: "bg-sky-500/20 text-sky-600" },
-  deleted: { label: "נמחק", icon: Trash2, color: "bg-red-500/20 text-red-600" },
-  status_changed: { label: "שינוי סטטוס", icon: ArrowRightLeft, color: "bg-amber-500/20 text-amber-600" },
+  created: { label: "נוצר", icon: Plus, color: "tone-success" },
+  updated: { label: "עודכן", icon: Pencil, color: "tone-info" },
+  deleted: { label: "נמחק", icon: Trash2, color: "tone-danger" },
+  status_changed: { label: "שינוי סטטוס", icon: ArrowRightLeft, color: "tone-warning" },
   converted: { label: "הומר ללקוח", icon: ArrowRightLeft, color: "bg-violet-500/20 text-violet-600" },
 };
 

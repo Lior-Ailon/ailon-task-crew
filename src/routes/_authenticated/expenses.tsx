@@ -159,7 +159,7 @@ function ExpensesPage() {
         <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setEditing(null); setFile(null); } }}>
           <DialogTrigger asChild>
             <Button className="font-semibold">
-              <Plus className="size-4 ml-1" />
+              <Plus className="size-4 me-1" />
               הוצאה חדשה
             </Button>
           </DialogTrigger>
@@ -219,17 +219,17 @@ function ExpensesPage() {
       <div className="grid sm:grid-cols-2 gap-3">
         <div className="glass-strong rounded-3xl p-4 flex items-center justify-between">
           <span className="text-sm text-muted-foreground">סה״כ הוצאות שנרשמו</span>
-          <span className="text-2xl font-bold text-red-600">₪{total.toLocaleString()}</span>
+          <span className="text-2xl font-bold text-danger">₪{total.toLocaleString()}</span>
         </div>
         <div className="glass-strong rounded-3xl p-4 flex items-center justify-between">
           <span className="text-sm text-muted-foreground">צפי עד סוף השנה ({new Date().getFullYear()})</span>
-          <span className="text-2xl font-bold text-red-600">₪{projectedTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
+          <span className="text-2xl font-bold text-danger">₪{projectedTotal.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
         </div>
       </div>
 
       <div className="relative">
-        <Search className="size-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <Input placeholder="חיפוש..." value={search} onChange={(e) => setSearch(e.target.value)} className="pr-10 glass" />
+        <Search className="size-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <Input placeholder="חיפוש..." value={search} onChange={(e) => setSearch(e.target.value)} className="ps-10 glass" />
       </div>
 
       {isLoading ? (
@@ -276,8 +276,8 @@ function ExpensesPage() {
                 ) : (
                   <span className="text-xs text-muted-foreground">אין קבלה</span>
                 )}
-                <div className="text-left">
-                  <span className="text-lg font-bold text-red-600 block">₪{Number(item.amount ?? 0).toLocaleString()}</span>
+                <div className="text-end">
+                  <span className="text-lg font-bold text-danger block">₪{Number(item.amount ?? 0).toLocaleString()}</span>
                   <span className="text-[10px] text-muted-foreground flex items-center gap-1 justify-end">
                     <Repeat className="size-3" />
                     {item.recurrence === "monthly" ? "חודשי" : item.recurrence === "yearly" ? "שנתי" : "חד פעמי"}

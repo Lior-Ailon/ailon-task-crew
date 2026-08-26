@@ -115,7 +115,7 @@ export function UserTagsInput({ name, defaultValue = [], placeholder }: Props) {
                   e.preventDefault();
                   add(p.email || p.full_name);
                 }}
-                className="w-full text-right px-3 py-2 hover:bg-accent/10 flex items-center justify-between gap-2 text-sm"
+                className="w-full text-start px-3 py-2 hover:bg-accent/10 flex items-center justify-between gap-2 text-sm"
               >
                 <div className="min-w-0">
                   <div className="font-medium truncate">{p.full_name || "ללא שם"}</div>

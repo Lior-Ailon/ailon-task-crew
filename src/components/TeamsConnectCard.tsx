@@ -90,7 +90,7 @@ export function TeamsConnectCard() {
             onClick={() => connectMut.mutate()}
             disabled={connectMut.isPending || isLoading}
           >
-            {connectMut.isPending && <Loader2 className="size-3 animate-spin ml-1" />}
+            {connectMut.isPending && <Loader2 className="size-3 animate-spin me-1" />}
             התחבר ל-Teams
           </Button>
         )}

@@ -55,7 +55,7 @@ function IncomesPage() {
           </div>
           {item.notes && <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{item.notes}</p>}
           <div className="pt-3 border-t border-border/50 text-left">
-            <span className="text-lg font-bold text-emerald-600">₪{Number(item.amount ?? 0).toLocaleString()}</span>
+            <span className="text-lg font-bold text-success">₪{Number(item.amount ?? 0).toLocaleString()}</span>
           </div>
         </article>
       )}

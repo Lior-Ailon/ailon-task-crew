@@ -155,7 +155,7 @@ function TasksPage() {
       extraHeader={
         <div className="relative overflow-hidden rounded-3xl p-4 border border-white/40 shadow-xl bg-gradient-to-l from-primary/90 via-primary/70 to-primary/30">
           <div className="relative flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-white/90 ml-1">סנן לפי:</span>
+            <span className="text-sm font-semibold text-white/90 me-1">סנן לפי:</span>
             {filterCategories.map((c) => {
               const active = filterBy === c.key;
               return (
@@ -177,7 +177,7 @@ function TasksPage() {
             <div className="flex-1" />
             {hasFilters && (
               <Button type="button" variant="ghost" size="sm" onClick={resetFilters} className="rounded-full text-white hover:bg-white/20 hover:text-white">
-                <X className="size-3.5 ml-1" />
+                <X className="size-3.5 me-1" />
                 נקה סינון
               </Button>
             )}
@@ -269,9 +269,9 @@ function TasksPage() {
             <Button
               size="sm"
               onClick={() => markDone(item)}
-              className="w-full mt-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              className="w-full mt-3 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
             >
-              <Check className="size-4 ml-1" />
+              <Check className="size-4 me-1" />
               בוצע
             </Button>
           )}
