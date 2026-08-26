@@ -121,11 +121,11 @@ function MeetingInvitePage() {
             <div className="mt-6 border-t pt-6">
               {participant?.status === 'accepted' ? (
                 <div className="text-center bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl p-4 font-semibold">
-                  <Check className="size-5 inline ml-1" /> אישרת את השתתפותך
+                  <Check className="size-5 inline me-1" /> אישרת את השתתפותך
                 </div>
               ) : participant?.status === 'declined' ? (
                 <div className="text-center bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-4 font-semibold">
-                  <X className="size-5 inline ml-1" /> סימנת שלא תוכל להגיע
+                  <X className="size-5 inline me-1" /> סימנת שלא תוכל להגיע
                 </div>
               ) : null}
 
@@ -138,14 +138,14 @@ function MeetingInvitePage() {
                   onClick={() => respond('accept')}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
-                  <Check className="size-4 ml-1" /> אאשר
+                  <Check className="size-4 me-1" /> אאשר
                 </Button>
                 <Button
                   disabled={busy}
                   variant="outline"
                   onClick={() => respond('decline')}
                 >
-                  <X className="size-4 ml-1" /> לא אוכל
+                  <X className="size-4 me-1" /> לא אוכל
                 </Button>
               </div>
             </div>

@@ -85,7 +85,7 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
           aria-label="חיפוש"
         >
           <Search className="size-4" />
-          <span className="flex-1 text-right">חיפוש...</span>
+          <span className="flex-1 text-start">חיפוש...</span>
           <kbd className="hidden sm:inline-flex text-xs px-1.5 py-0.5 rounded bg-muted/60 border border-border/40 font-mono">⌘K</kbd>
         </button>
       )}
@@ -100,9 +100,9 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
               <CommandGroup heading="לידים">
                 {results.leads.map((l: any) => (
                   <CommandItem key={l.id} value={`lead-${l.id}`} onSelect={() => go("/leads")}>
-                    <UserPlus className="size-4 ml-2" />
+                    <UserPlus className="size-4 me-2" />
                     <span>{l.name}</span>
-                    {l.company && <span className="text-xs text-muted-foreground mr-2">· {l.company}</span>}
+                    {l.company && <span className="text-xs text-muted-foreground ms-2">· {l.company}</span>}
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -112,9 +112,9 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
               <CommandGroup heading="לקוחות">
                 {results.customers.map((c: any) => (
                   <CommandItem key={c.id} value={`customer-${c.id}`} onSelect={() => go("/customers/$id", { id: c.id })}>
-                    <Users className="size-4 ml-2" />
+                    <Users className="size-4 me-2" />
                     <span>{c.name}</span>
-                    {c.company && <span className="text-xs text-muted-foreground mr-2">· {c.company}</span>}
+                    {c.company && <span className="text-xs text-muted-foreground ms-2">· {c.company}</span>}
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -124,7 +124,7 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
               <CommandGroup heading="פרויקטים">
                 {results.projects.map((p: any) => (
                   <CommandItem key={p.id} value={`project-${p.id}`} onSelect={() => go("/projects")}>
-                    <FolderKanban className="size-4 ml-2" />
+                    <FolderKanban className="size-4 me-2" />
                     <span>{p.name}</span>
                   </CommandItem>
                 ))}
@@ -135,7 +135,7 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
               <CommandGroup heading="משימות">
                 {results.tasks.map((t: any) => (
                   <CommandItem key={t.id} value={`task-${t.id}`} onSelect={() => go("/tasks")}>
-                    <CheckSquare className="size-4 ml-2" />
+                    <CheckSquare className="size-4 me-2" />
                     <span>{t.title}</span>
                   </CommandItem>
                 ))}
@@ -147,7 +147,7 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
             <CommandGroup heading="ניווט">
               {navItems.map((n) => (
                 <CommandItem key={n.to} value={`nav-${n.to}`} onSelect={() => go(n.to)}>
-                  <n.icon className="size-4 ml-2" />
+                  <n.icon className="size-4 me-2" />
                   <span>{n.label}</span>
                 </CommandItem>
               ))}
@@ -157,19 +157,19 @@ export function GlobalSearch({ compact = false }: { compact?: boolean } = {}) {
 
             <CommandGroup heading="פעולות מהירות">
               <CommandItem value="quick-lead" onSelect={() => go("/leads")}>
-                <Plus className="size-4 ml-2" />
+                <Plus className="size-4 me-2" />
                 <span>ליד חדש</span>
               </CommandItem>
               <CommandItem value="quick-customer" onSelect={() => go("/customers")}>
-                <Plus className="size-4 ml-2" />
+                <Plus className="size-4 me-2" />
                 <span>לקוח חדש</span>
               </CommandItem>
               <CommandItem value="quick-task" onSelect={() => go("/tasks")}>
-                <Plus className="size-4 ml-2" />
+                <Plus className="size-4 me-2" />
                 <span>משימה חדשה</span>
               </CommandItem>
               <CommandItem value="quick-meeting" onSelect={() => go("/meetings")}>
-                <Plus className="size-4 ml-2" />
+                <Plus className="size-4 me-2" />
                 <span>פגישה חדשה</span>
               </CommandItem>
             </CommandGroup>

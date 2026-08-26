@@ -58,7 +58,7 @@ export const Route = createFileRoute("/_authenticated/customers")({
             <div className="flex gap-2 mt-3" onClick={(e) => e.stopPropagation()}>
               <Link to="/customers/$id" params={{ id: item.id }} className="flex-1">
                 <Button size="sm" variant="outline" className="w-full glass">
-                  <ArrowLeft className="size-3.5 ml-1" />
+                  <ArrowLeft className="size-3.5 me-1" />
                   תצוגה מלאה 360°
                 </Button>
               </Link>

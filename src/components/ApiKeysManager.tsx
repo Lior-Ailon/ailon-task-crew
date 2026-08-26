@@ -67,7 +67,7 @@ export function ApiKeysManager() {
           <div>Base URL: <code className="bg-muted px-1 rounded">{baseUrl}/api/v1/{'{table}'}</code></div>
           <div>Header: <code className="bg-muted px-1 rounded">Authorization: Bearer &lt;key&gt;</code></div>
           <div>לכידת לידים ציבורית: <code className="bg-muted px-1 rounded">POST {baseUrl}/api/public/leads</code></div>
-          <pre className="text-xs bg-muted/60 rounded p-2 overflow-x-auto mt-2 text-left" dir="ltr">
+          <pre className="text-xs bg-muted/60 rounded p-2 overflow-x-auto mt-2 text-end" dir="ltr">
 {`# List leads
 curl -H "Authorization: Bearer YOUR_KEY" ${baseUrl}/api/v1/leads?limit=20
 
@@ -83,7 +83,7 @@ curl -X POST ${baseUrl}/api/public/leads \\
         <h3 className="text-lg font-semibold">מפתחות API</h3>
         <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm() }}>
           <DialogTrigger asChild>
-            <Button size="sm"><Plus className="size-4 ml-1" /> מפתח חדש</Button>
+            <Button size="sm"><Plus className="size-4 me-1" /> מפתח חדש</Button>
           </DialogTrigger>
           <DialogContent dir="rtl">
             <DialogHeader><DialogTitle>יצירת מפתח API</DialogTitle></DialogHeader>
@@ -146,7 +146,7 @@ curl -X POST ${baseUrl}/api/public/leads \\
       <div className="rounded-lg border overflow-hidden">
         <table className="w-full text-sm">
           <thead className="bg-muted/50">
-            <tr className="text-right">
+            <tr className="text-start">
               <th className="p-2">שם</th>
               <th className="p-2">קידומת</th>
               <th className="p-2">טבלאות</th>

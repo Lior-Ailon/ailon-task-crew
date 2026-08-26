@@ -159,7 +159,7 @@ function ExpensesPage() {
         <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setEditing(null); setFile(null); } }}>
           <DialogTrigger asChild>
             <Button className="font-semibold">
-              <Plus className="size-4 ml-1" />
+              <Plus className="size-4 me-1" />
               הוצאה חדשה
             </Button>
           </DialogTrigger>
@@ -229,7 +229,7 @@ function ExpensesPage() {
 
       <div className="relative">
         <Search className="size-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <Input placeholder="חיפוש..." value={search} onChange={(e) => setSearch(e.target.value)} className="pr-10 glass" />
+        <Input placeholder="חיפוש..." value={search} onChange={(e) => setSearch(e.target.value)} className="ps-10 glass" />
       </div>
 
       {isLoading ? (
@@ -276,7 +276,7 @@ function ExpensesPage() {
                 ) : (
                   <span className="text-xs text-muted-foreground">אין קבלה</span>
                 )}
-                <div className="text-left">
+                <div className="text-end">
                   <span className="text-lg font-bold text-danger block">₪{Number(item.amount ?? 0).toLocaleString()}</span>
                   <span className="text-[10px] text-muted-foreground flex items-center gap-1 justify-end">
                     <Repeat className="size-3" />

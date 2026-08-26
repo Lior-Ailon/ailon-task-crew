@@ -211,14 +211,14 @@ function LeadsPage() {
             </div>
             <input ref={fileRef} type="file" accept=".csv" onChange={onFilePicked} className="hidden" />
             <Button variant="outline" size="sm" className="glass" onClick={() => fileRef.current?.click()}>
-              <Upload className="size-3.5 ml-1" /> ייבוא CSV
+              <Upload className="size-3.5 me-1" /> ייבוא CSV
             </Button>
             <Button variant="outline" size="sm" className="glass" onClick={handleExport}>
-              <Download className="size-3.5 ml-1" /> ייצוא CSV
+              <Download className="size-3.5 me-1" /> ייצוא CSV
             </Button>
             <Link to="/leads-board">
               <Button variant="outline" size="sm" className="glass">
-                <LayoutGrid className="size-3.5 ml-1" /> תצוגת לוח
+                <LayoutGrid className="size-3.5 me-1" /> תצוגת לוח
               </Button>
             </Link>
           </div>
@@ -272,7 +272,7 @@ function LeadsPage() {
                   className="w-full mt-3 glass"
                   onClick={(e) => { e.stopPropagation(); setConvertTarget(item); }}
                 >
-                  <UserCheck className="size-3.5 ml-1" />
+                  <UserCheck className="size-3.5 me-1" />
                   המר ללקוח
                 </Button>
               )}

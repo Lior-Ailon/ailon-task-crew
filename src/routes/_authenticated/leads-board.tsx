@@ -137,7 +137,7 @@ function LeadsBoardPage() {
           </div>
           <Link to="/leads">
             <Button variant="outline" className="glass">
-              <List className="size-4 ml-1" /> תצוגת רשימה
+              <List className="size-4 me-1" /> תצוגת רשימה
             </Button>
           </Link>
         </div>
@@ -178,7 +178,7 @@ function LeadsBoardPage() {
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-background/60">{items.length}</span>
                 </div>
 
-                <div className="space-y-2 flex-1 overflow-y-auto max-h-[70vh] pr-1">
+                <div className="space-y-2 flex-1 overflow-y-auto max-h-[70vh] ps-1">
                   {items.length === 0 ? (
                     <div className="text-center text-xs text-muted-foreground py-8 opacity-60">גרור או השתמש בתפריט</div>
                   ) : (
@@ -217,7 +217,7 @@ function LeadsBoardPage() {
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </div>
-                          <div className="font-medium text-sm truncate pl-8">{lead.name}</div>
+                          <div className="font-medium text-sm truncate pe-8">{lead.name}</div>
                           {lead.company && (
                             <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 truncate">
                               <Building2 className="size-3 shrink-0" />
