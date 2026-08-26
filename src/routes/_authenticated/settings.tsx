@@ -40,6 +40,9 @@ function SettingsPage() {
           <TabsTrigger value="api" className="gap-2">
             <KeyRound className="size-4" /> API
           </TabsTrigger>
+          <TabsTrigger value="backup" className="gap-2">
+            <DatabaseBackup className="size-4" /> גיבוי
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="users" className="mt-6">
           <UsersManager />
