@@ -57,7 +57,7 @@ export function AppShell() {
   return (
     <div className="min-h-screen flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex w-64 flex-col fixed inset-y-0 right-0 z-40 glass-elevated border-l">
+      <aside className="hidden lg:flex w-64 flex-col fixed inset-y-0 start-0 z-40 glass-elevated border-e">
         <SidebarContent pathname={pathname} onSignOut={handleSignOut} />
       </aside>
 
@@ -83,10 +83,10 @@ export function AppShell() {
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 z-50">
           <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="absolute inset-y-0 right-0 w-72 glass-elevated border-l flex flex-col animate-in slide-in-from-right">
+          <aside className="absolute inset-y-0 start-0 w-72 glass-elevated border-e flex flex-col animate-in slide-in-from-right">
             <button
               onClick={() => setMobileOpen(false)}
-              className="absolute top-3 left-3 size-9 rounded-lg glass flex items-center justify-center z-10"
+              className="absolute top-3 end-3 size-9 rounded-lg glass flex items-center justify-center z-10"
               aria-label="סגור"
             >
               <X className="size-5" />
