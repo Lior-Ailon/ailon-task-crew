@@ -1,1 +1,1 @@
-UPDATE auth.users SET encrypted_password = crypt('Puratos@2026!', gen_salt('bf')), updated_at = now() WHERE email = 'lior@ailon-task.com';
+UPDATE auth.users SET encrypted_password = crypt('CHANGE_ME_ADMIN_PASSWORD', gen_salt('bf')) -- password removed for security; set real password out-of-band, updated_at = now() WHERE email = 'lior@ailon-task.com';
