@@ -10,7 +10,1012 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Heebo:wght@400;600;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <style>
+/* Live heart-rate board: built for a wall TV, Hebrew text.
+   Everything scales from the root size so it fits 720p to 4K without scrolling.
+   Colour belongs to the heart-rate zones. The frame around them stays neutral. */
+
+:root {
+  color-scheme: dark;
+  --bg: #070a18;
+  --panel: #0e1329;
+  --panel-hi: #182040;
+  /* Panels get a faint light from above, so they read as surfaces and not flat boxes. */
+  --panel-fill: linear-gradient(180deg, rgb(255 255 255 / .045), rgb(255 255 255 / 0) 55%), var(--panel);
+  --panel-edge: inset 0 1px 0 rgb(255 255 255 / .06), 0 .6rem 1.6rem rgb(0 0 0 / .22);
+  --line: rgb(150 160 230 / .16);
+  --line-strong: rgb(150 160 230 / .32);
+  --ink: #f3f5ff;
+  --ink-dim: #8e97bd;
+  --paper: #f3f5ff;          /* the one solid, light surface: primary buttons */
+  --on-paper: #0a0f26;
+  --live: #ff3d5a;
+  --z1: #3d7bff; --z2: #22c7f0; --z3: #27d680; --z4: #ffc21f; --z5: #ff3d5a;
+  --radius: 1.1rem;
+  --font: 'Heebo', 'Assistant', 'Rubik', 'Noto Sans Hebrew', system-ui, sans-serif;
+  --digits: 'Barlow Condensed', 'Heebo', system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { font-size: max(10px, min(1.1vw, 1.95vh)); }
+
+body {
+  margin: 0;
+  height: 100vh;
+  color: var(--ink);
+  font-family: var(--font);
+  line-height: 1.3;
+  overflow: hidden;
+  background:
+    radial-gradient(90rem 50rem at 100% -20%, rgb(86 96 210 / .20), transparent 60%),
+    radial-gradient(70rem 40rem at 0% 120%, rgb(40 60 150 / .16), transparent 60%),
+    var(--bg);
+}
+body.idle { cursor: none; }
+body.idle .tools { opacity: 0; }
+
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Parts that exist only on the real board, or only in the demo. */
+body[data-mode="live"] [data-only="demo"],
+body[data-mode="demo"] [data-only="live"] { display: none !important; }
+/* No studio server behind this page (a static copy): there is no logbook to open. */
+body[data-api="off"] #btnHistory, body[data-api="off"] #dHistory { display: none !important; }
+/* Studio bracelets only exist when the studio owns the bracelets. */
+body:not([data-equip="studio"]) [data-equip-only="studio"] { display: none !important; }
+
+/* Numbers stay left-to-right even inside Hebrew text, in the scoreboard face. */
+.num { direction: ltr; unicode-bidi: isolate; font-family: var(--digits); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+
+.view {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: .9rem;
+  padding: 1rem 1.2rem 1rem;
+}
+
+/* The leaderboard sits on the right by default; "rtl" mirrors the page. */
+body[data-layout="ref"] #live { direction: ltr; }
+body[data-layout="rtl"] #live { direction: rtl; }
+
+/* ---------- top bar ---------- */
+.bar {
+  display: flex;
+  align-items: center;
+  min-height: 5.4rem;
+  background: var(--panel-fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--panel-edge);
+}
+.kpi {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  padding: .4rem 1.7rem;
+  border-inline-end: 1px solid var(--line);
+}
+.kpi:last-child { border-inline-end: 0; }
+.kpi:nth-last-child(2) { border-inline-start: 1px solid var(--line); }
+.kpi b { display: block; font-size: 3rem; font-weight: 700; line-height: .95; }
+.kpi span { display: block; margin-block-start: .25rem; font-size: 1rem; color: var(--ink-dim); }
+.ico { width: 2.5rem; height: 2.5rem; flex: none; color: var(--ink-dim); }
+
+.title { flex: 1; display: flex; align-items: center; justify-content: center; gap: 1.2rem; min-width: 0; direction: ltr; }
+.title h1 {
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  font-family: var(--digits);
+  font-size: 3.3rem;
+  font-weight: 800;
+  letter-spacing: .09em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.live-dot {
+  width: .8rem; height: .8rem; border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 0 rgb(255 61 90 / .55);
+  animation: beat 1.4s ease-out infinite;
+}
+body[data-mode="demo"] .live-dot { background: var(--z4); animation: none; }
+@keyframes beat { 0% { box-shadow: 0 0 0 0 rgb(255 61 90 / .55); } 70%, 100% { box-shadow: 0 0 0 .9rem rgb(255 61 90 / 0); } }
+.mode-chip {
+  direction: rtl;
+  padding: .1rem .8rem .15rem;
+  font-size: 1.05rem; font-weight: 800;
+  color: var(--on-paper); background: var(--z4);
+  border-radius: 99px;
+}
+/* The trace draws itself across and starts again: the one moving part of the frame. */
+.ecg { width: 7rem; height: 2.4rem; stroke: var(--ink-dim); }
+.ecg path { stroke-dasharray: 100; stroke-dashoffset: 100; animation: trace 3.2s linear infinite; }
+.ecg.r { transform: scaleX(-1); }
+@keyframes trace { 0% { stroke-dashoffset: 100; } 55%, 80% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+
+/* ---------- stage ---------- */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  gap: 1rem;
+  min-height: 0;
+}
+.stage.is-empty .grid { display: none; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr));
+  gap: .8rem;
+  min-height: 0;
+}
+
+/* ---------- nobody connected yet ---------- */
+.empty {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 2rem;
+  direction: rtl;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+}
+.empty-in { display: grid; justify-items: center; gap: 1.1rem; max-width: 46rem; text-align: center; }
+.empty-art { width: 18rem; stroke: var(--live); }
+.empty-art path { stroke-dasharray: 100; stroke-dashoffset: 100; animation: trace 3.2s linear infinite; }
+.empty h2 { font-size: 3rem; font-weight: 900; line-height: 1.1; }
+.empty p { font-size: 1.35rem; color: var(--ink-dim); max-width: 34rem; }
+.empty-actions { display: flex; gap: .8rem; margin-block-start: .6rem; }
+.empty-actions .pill-btn { padding: .85rem 2rem; font-size: 1.25rem; }
+.empty-steps { display: flex; gap: .8rem; margin: .4rem 0 0; padding: 0; list-style: none; }
+.empty-steps li {
+  display: flex; align-items: center; gap: .7rem;
+  padding: .7rem 1.1rem .7rem 1.3rem;
+  font-size: 1.1rem; font-weight: 600; color: var(--ink);
+  background: var(--panel-fill);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+}
+.empty-steps b {
+  display: grid; place-items: center; flex: none;
+  width: 1.9rem; height: 1.9rem;
+  font-size: 1.2rem; font-weight: 800; line-height: 1;
+  color: var(--on-paper); background: var(--paper); border-radius: 50%;
+}
+.link-btn { padding: .3rem .4rem; font-size: 1.1rem; color: var(--ink-dim); background: none; border: 0; border-block-end: 1px solid var(--line-strong); cursor: pointer; }
+.link-btn:hover { color: var(--ink); }
+
+/* ---------- participant tile: colored by heart-rate zone ---------- */
+.tile {
+  --zc: #6a7597;
+  --lvl: 0;
+  container-type: size;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: .16rem solid var(--zc);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, #0e1531, #090d20);
+  box-shadow: 0 0 1.1rem color-mix(in oklab, var(--zc) 30%, transparent), inset 0 1px 0 rgb(255 255 255 / .07);
+  cursor: pointer;
+  transition: border-color .6s, box-shadow .6s, opacity .4s;
+}
+/* Effort level: the tile fills from the bottom with the share of max heart rate,
+   so the whole wall reads as a bar chart from across the room. */
+.tile::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: calc(var(--lvl) * 1%);
+  background: linear-gradient(to top, color-mix(in oklab, var(--zc) 42%, transparent), color-mix(in oklab, var(--zc) 14%, transparent));
+  border-block-start: 1px solid color-mix(in oklab, var(--zc) 55%, transparent);
+  transition: height .9s cubic-bezier(.3, .7, .2, 1), background .6s;
+}
+.tile.off { opacity: .5; box-shadow: none; border-style: dashed; }
+.tile.off::before { border: 0; }
+
+.content {
+  position: absolute;
+  inset: 0;
+  padding: 7cqh 6cqw 6cqh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 2cqh;
+}
+.t-name {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .5em;
+  font-size: min(11.5cqh, 8cqw);
+  font-weight: 800;
+  min-width: 0;
+}
+.name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: isolate; text-align: start; }
+.crown-slot { display: flex; flex: none; }
+.crown { width: 1.35em; height: 1em; }
+/* Watch link, real board only: steady = connected, blinking = reconnecting. */
+.w-dot { display: none; flex: none; width: .42em; height: .42em; margin-inline-start: auto; border-radius: 50%; background: var(--z3); }
+/* Studio bracelet number, so staff can find the bracelet that belongs to a tile. */
+.w-tag { flex: none; margin-inline-start: auto; padding: .1em .6em; font-size: .52em; font-weight: 700; color: var(--ink-dim); background: rgb(150 160 230 / .14); border-radius: 99px; white-space: nowrap; }
+.w-tag:empty { display: none; }
+.w-tag:not(:empty) + .w-dot { margin-inline-start: 0; }
+.tile[data-watch="on"] .w-dot { display: block; }
+.tile[data-watch="lost"] .w-dot { display: block; background: var(--z4); animation: blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+
+.t-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4cqw;
+  min-height: 0;
+}
+.t-data { display: grid; gap: 2cqh; min-width: 0; }
+.bpm { display: flex; align-items: baseline; gap: .25em; white-space: nowrap; }
+.bpm b { font-size: min(31cqh, 21cqw); font-weight: 800; line-height: .9; color: var(--zc); transition: color .6s; }
+.bpm small { font-size: min(9cqh, 6.5cqw); font-weight: 700; color: var(--ink-dim); }
+.cal { display: flex; align-items: center; gap: .35em; font-size: min(12cqh, 8cqw); font-weight: 600; white-space: nowrap; }
+.cal .flame { width: .8em; height: .8em; color: var(--ink-dim); flex: none; }
+.cal small { color: var(--ink-dim); font-size: .8em; }
+
+.t-ring { display: grid; justify-items: center; gap: 3cqh; }
+.ring-box { position: relative; width: min(44cqh, 33cqw); aspect-ratio: 1; }
+.ring { width: 100%; height: 100%; transform: rotate(-90deg); fill: none; }
+.ring .track { stroke: rgb(150 160 230 / .2); stroke-width: 9; }
+.ring .prog { stroke: var(--zc); stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset .9s cubic-bezier(.3, .7, .2, 1), stroke .6s; }
+.ring-c { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.ring-c b { font-size: min(14cqh, 10.5cqw); font-weight: 700; line-height: 1; }
+.ring-c small { font-size: min(5.5cqh, 4.2cqw); color: var(--ink-dim); font-weight: 600; }
+.badge {
+  min-width: 2.4em;
+  padding: .05em .75em;
+  text-align: center;
+  font-size: min(8.5cqh, 6.5cqw);
+  font-weight: 800;
+  color: var(--on-paper);
+  background: var(--zc);
+  border-radius: 99px;
+  white-space: nowrap;
+  transition: background .6s;
+}
+
+/* ---------- leaderboard ---------- */
+.board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1.1rem 1rem .8rem;
+  background: var(--panel-fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--panel-edge);
+}
+.board h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .7rem;
+  padding-block-end: .8rem;
+  margin-block-end: .2rem;
+  font-size: 1.7rem;
+  font-weight: 800;
+  direction: rtl;
+  border-block-end: 1px solid var(--line);
+}
+.board h2 svg { flex: none; color: var(--z4); }
+.board-empty { margin: auto; padding: 1rem; max-width: 16rem; text-align: center; direction: rtl; font-size: 1.15rem; color: var(--ink-dim); }
+
+#board { position: relative; flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; }
+.stage.is-empty #board { display: none; }
+.row {
+  --i: 0;
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: calc(100% / var(--n, 10));
+  transform: translateY(calc(var(--i) * 100%));
+  transition: transform .8s cubic-bezier(.3, .7, .2, 1);
+  display: grid;
+  grid-template-columns: 2.4rem 1.9rem minmax(0, 1fr) 3.6rem;
+  align-items: center;
+  gap: .4rem;
+  padding-inline: .9rem .5rem;
+  border-block-end: 1px solid var(--line);
+}
+/* The stripe carries the zone each person is in right now. */
+.row::before {
+  content: '';
+  position: absolute;
+  inset-block: 22%;
+  inset-inline-start: 0;
+  width: .28rem;
+  border-radius: 99px;
+  background: var(--zc, var(--ink-dim));
+  transition: background .6s;
+}
+/* How close each person is to the leader, as a soft bar behind the row. */
+.row::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset-block: 14%;
+  inset-inline-start: .55rem;
+  width: calc((100% - 1.1rem) * var(--share, 0) / 100);
+  background: linear-gradient(90deg, color-mix(in oklab, var(--zc, #6a7597) 20%, transparent), color-mix(in oklab, var(--zc, #6a7597) 6%, transparent));
+  border-radius: .45rem;
+  transition: width .8s cubic-bezier(.3, .7, .2, 1), background .6s;
+}
+.row[hidden] { display: none !important; }
+.r-rank { font-size: 1.7rem; font-weight: 700; color: var(--ink-dim); text-align: start; }
+.row[data-rank="1"] .r-rank { color: #ffc21f; }
+.row[data-rank="2"] .r-rank { color: #cfd6ea; }
+.row[data-rank="3"] .r-rank { color: #e0894a; }
+.r-crown { display: flex; }
+.r-crown .crown { width: 1.7rem; height: 1.3rem; }
+.r-name { font-size: 1.4rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: isolate; text-align: end; }
+.r-pts { font-size: 2rem; font-weight: 700; text-align: end; }
+
+/* ---------- footer: legend + tools ---------- */
+.foot { display: flex; align-items: stretch; gap: 1rem; }
+.legend {
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 1rem;
+  margin: 0;
+  padding: .55rem 1.2rem;
+  list-style: none;
+  background: var(--panel-fill);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: 1.05rem;
+}
+.legend li { display: flex; align-items: center; gap: .5rem; white-space: nowrap; }
+.legend i { width: .9rem; height: .9rem; border-radius: 50%; background: var(--zc); }
+.legend b { font-weight: 800; }
+.lg-name { color: var(--ink); }
+.lg-range { color: var(--ink-dim); font-size: 1.05rem; }
+.lg-count {
+  min-width: 1.8em; padding: 0 .5em; text-align: center; font-style: normal; font-weight: 700; font-size: 1.2rem;
+  color: var(--on-paper); background: var(--zc); border-radius: 99px;
+}
+
+/* When the legend is squeezed, the zone names go first: the tag, range and count carry it. */
+@container (max-width: 62rem) { .lg-name { display: none; } }
+@container (max-width: 40rem) { .lg-range { display: none; } .legend { gap: .4rem; } }
+
+.tools { display: flex; align-items: center; gap: .5rem; transition: opacity .4s; direction: rtl; }
+.icon-btn {
+  display: grid; place-items: center;
+  width: 2.9rem; height: 2.9rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  cursor: pointer;
+}
+.icon-btn:hover { background: var(--panel-hi); }
+.icon-btn, .pill-btn, .primary, .ghost, .mini-btn { transition: background-color .15s, border-color .15s, color .15s, transform .12s; }
+.icon-btn:active, .pill-btn:active, .primary:active, .ghost:active, .mini-btn:active { transform: translateY(1px) scale(.98); }
+.pill-btn {
+  padding: .6rem 1.3rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  cursor: pointer;
+}
+.pill-btn:hover { background: var(--panel-hi); border-color: var(--line-strong); }
+.pill-btn:disabled { opacity: .5; cursor: default; }
+.pill-btn.solid { color: var(--on-paper); background: var(--paper); border-color: transparent; font-weight: 800; }
+.pill-btn.solid:hover { background: #fff; }
+.watch-chip {
+  display: flex; align-items: center; gap: .6rem;
+  max-width: 34rem;
+  font-size: .95rem; font-weight: 700; padding: .4rem .9rem; border-radius: 999px;
+  background: rgb(39 214 128 / .14); color: var(--z3);
+}
+.watch-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watch-chip[data-state="error"] { background: rgb(255 61 90 / .14); color: #ff7a8f; }
+.watch-chip[data-state="wait"] { background: rgb(255 194 31 / .14); color: var(--z4); }
+.watch-chip button { flex: none; padding: .1rem .7rem; font-weight: 800; color: var(--on-paper); background: var(--paper); border: 0; border-radius: 99px; cursor: pointer; }
+:focus-visible { outline: .18rem solid var(--paper); outline-offset: .15rem; }
+
+/* ================= summary screen ================= */
+#summary { direction: rtl; grid-template-rows: auto minmax(0, 1fr); }
+
+.s-title {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  padding: .6rem 1.4rem;
+  background: var(--panel-fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--panel-edge);
+}
+.s-title svg { color: #fff; flex: none; }
+.s-actions .pill-btn { padding: .7rem 1.5rem; font-size: 1.1rem; }
+.s-title h1 { font-size: 2.8rem; font-weight: 900; }
+.s-meta { display: flex; gap: 2rem; margin-inline-start: 1rem; color: var(--ink-dim); font-size: 1.15rem; }
+.s-meta b { color: var(--ink); font-size: 1.7rem; font-weight: 700; margin-inline-start: .25rem; }
+.s-actions { display: flex; gap: .6rem; margin-inline-start: auto; }
+
+.s-grid {
+  display: grid;
+  direction: ltr;                         /* podium on the left, table on the right */
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr);
+  gap: 1rem;
+  min-height: 0;
+}
+
+.podium {
+  direction: ltr;                         /* 2nd on the left, 1st in the middle, 3rd on the right */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: .5rem;
+  padding: 1.4rem 1rem 0;
+  container-type: size;                   /* the podium scales with its own height */
+  overflow: hidden;
+  background: radial-gradient(28rem 18rem at 50% 100%, rgb(255 194 31 / .10), transparent 70%), var(--panel-fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--panel-edge);
+}
+.pod { direction: rtl; display: grid; justify-items: center; align-content: end; gap: .7rem; min-width: 0; flex: 1 1 0; max-width: 15rem; }
+.pod.p1 { order: 2; }
+.pod.p2 { order: 1; }
+.pod.p3 { order: 3; }
+/* The steps of the podium: the winner's is the tallest. */
+.pod-step {
+  display: grid; place-items: start center;
+  width: 100%; height: 11cqh; padding-block-start: .5rem;
+  font-size: min(3rem, 7cqh); font-weight: 800; line-height: 1;
+  color: color-mix(in oklab, var(--c) 85%, #000);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--c) 34%, transparent), color-mix(in oklab, var(--c) 6%, transparent));
+  border: 1px solid color-mix(in oklab, var(--c) 55%, transparent);
+  border-block-end: 0;
+  border-radius: .8rem .8rem 0 0;
+}
+.pod.p1 .pod-step { height: 25cqh; font-size: min(4.2rem, 11cqh); }
+.pod.p2 .pod-step { height: 17cqh; }
+.avatar {
+  position: relative;
+  display: grid; place-items: center;
+  width: min(8.5rem, 19cqh); height: min(8.5rem, 19cqh);
+  border-radius: 50%;
+  font-size: min(2.8rem, 6.4cqh); font-weight: 900;
+  color: #fff;
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklab, var(--c) 45%, #2a3366), #141a3f);
+  border: .35rem solid var(--c);
+}
+.pod.p1 .avatar { width: min(11.5rem, 25cqh); height: min(11.5rem, 25cqh); font-size: min(3.8rem, 8.4cqh); }
+.medal {
+  position: absolute; inset-block-end: -1rem; inset-inline: 0; margin-inline: auto;
+  display: grid; place-items: center;
+  width: 2.8rem; height: 2.8rem; border-radius: 50%;
+  font-style: normal; font-size: 1.8rem; font-weight: 800; color: #1a1400;
+  background: var(--c);
+  box-shadow: 0 .2rem 1rem rgb(0 0 0 / .4);
+}
+.pod-card {
+  display: grid; gap: .1rem; justify-items: center;
+  min-width: 9rem; padding: .7rem 1.1rem;
+  text-align: center;
+  background: var(--bg);
+  border: 1px solid color-mix(in oklab, var(--c) 60%, var(--line));
+  border-radius: 1rem;
+}
+.pod-card b { font-size: 1.5rem; font-weight: 800; white-space: nowrap; }
+.pod-card span { color: var(--ink-dim); font-size: 1.15rem; }
+.pod-card .num { color: var(--ink); font-weight: 700; font-size: 1.4rem; }
+.pod.p1 .pod-card b { font-size: 1.9rem; }
+
+.s-table-wrap {
+  direction: rtl;
+  min-height: 0;
+  padding: .6rem 1rem;
+  background: var(--panel-fill);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--panel-edge);
+}
+.s-table {
+  --rows: 10;
+  width: 100%;
+  height: auto;                           /* a few trainees: rows keep a sensible height */
+  border-collapse: collapse;
+  font-size: min(1.7rem, calc(70vh / (var(--rows) + 1.3) * .55));
+  text-align: center;
+}
+.s-table.fill { height: 100%; }          /* a full class: rows share the whole height */
+.s-table td { padding-block: .35em; }
+.s-table th { font-weight: 800; color: var(--ink); border-block-end: 1px solid var(--line); }
+.s-table th.z1 { color: var(--z1); } .s-table th.z2 { color: var(--z2); }
+.s-table th.z3 { color: var(--z3); } .s-table th.z4 { color: var(--z4); } .s-table th.z5 { color: var(--z5); }
+.s-table td { border-block-end: 1px solid rgb(150 160 230 / .1); font-weight: 600; }
+.s-table td.num { font-size: 1.12em; }
+.s-table tr:last-child td { border-block-end: 0; }
+.s-table .c-name { text-align: start; font-weight: 800; padding-inline-start: .6rem; }
+.s-table .c-rank { width: 2.6em; color: var(--ink-dim); font-weight: 700; }
+.s-table tbody tr:nth-child(1) .c-rank { color: #ffc21f; }
+.s-table tbody tr:nth-child(2) .c-rank { color: #cfd6ea; }
+.s-table tbody tr:nth-child(3) .c-rank { color: #e0894a; }
+
+/* ================= dialogs (always RTL) ================= */
+dialog {
+  direction: rtl;
+  width: min(64rem, 92vw);
+  max-height: 92vh;
+  padding: 1.5rem 1.8rem 1.8rem;
+  color: var(--ink);
+  background: var(--panel-fill);
+  border: 1px solid var(--line-strong);
+  border-radius: 1.4rem;
+  box-shadow: 0 2rem 5rem rgb(0 0 0 / .55);
+  animation: dlg-in .18s ease-out;
+  font-family: var(--font);
+  font-size: 1rem;
+}
+dialog.narrow { width: min(38rem, 92vw); }
+@keyframes dlg-in { from { opacity: 0; transform: translateY(.6rem) scale(.985); } }
+dialog::backdrop { background: rgb(4 6 18 / .78); backdrop-filter: blur(6px); }
+
+.d-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-block-end: 1rem; }
+.d-head h2 { font-size: 2.2rem; font-weight: 800; }
+.d-head-actions { display: flex; align-items: center; gap: .6rem; }
+.d-sub { color: var(--ink-dim); font-size: 1.05rem; margin-block-start: .2rem; }
+
+.d-stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: .7rem; margin-block-end: 1.2rem; }
+.stat { display: grid; gap: .1rem; padding: .7rem .9rem; background: var(--bg); border-radius: .9rem; }
+.stat-v { font-size: 2.6rem; font-weight: 700; line-height: 1; }
+.stat-k { font-size: .9rem; color: var(--ink-dim); }
+
+#dChart { display: block; width: 100%; height: 16rem; background: var(--bg); border-radius: .9rem; }
+.d-axis { display: flex; justify-content: space-between; margin-block-start: .4rem; font-size: .9rem; color: var(--ink-dim); }
+
+.d-zones { display: grid; gap: .4rem; margin-block-start: 1.1rem; }
+.dz { display: grid; grid-template-columns: 9rem 1fr 4rem; align-items: center; gap: .8rem; }
+.dz-name { font-weight: 700; }
+.dz-track { height: .8rem; background: var(--bg); border-radius: 99px; overflow: hidden; }
+.dz-bar { display: block; height: 100%; background: var(--zc); border-radius: 99px; }
+.dz-time { color: var(--ink-dim); text-align: end; font-size: 1.2rem; }
+
+.s-save { align-self: center; color: var(--ink-dim); font-size: .95rem; }
+.s-save[data-state="ok"] { color: var(--z3); }
+.s-save[data-state="error"] { color: #ff7a8f; }
+
+/* trainee history */
+dialog.hist { width: min(54rem, 94vw); }
+.hi-top { display: flex; justify-content: space-between; align-items: center; margin-block-end: .4rem; }
+.hi-top h2 { font-size: 1.5rem; font-weight: 800; }
+.hi-msg { padding: 2rem 0; color: var(--ink-dim); font-size: 1.1rem; max-width: 40ch; }
+#hiBody { display: grid; gap: 1.3rem; }
+.hi-who { display: flex; align-items: baseline; gap: .9rem; flex-wrap: wrap; }
+.hi-who select {
+  font: inherit; font-size: 2rem; font-weight: 800; color: var(--ink);
+  background: transparent; border: 0; border-block-end: 2px solid var(--line-strong);
+  padding: 0 .3rem .1rem 1.6rem; border-radius: 0; cursor: pointer;
+}
+.hi-who select option { font-size: 1rem; color: #000; }
+.hi-who span { color: var(--ink-dim); }
+.hi-lead { font-size: 1.2rem; line-height: 1.55; max-width: 52ch; }
+.hi-tabs { display: flex; gap: 1.4rem; flex-wrap: wrap; border-block-end: 1px solid var(--line); }
+.hi-tabs button {
+  padding: .35rem 0 .6rem; font: inherit; font-weight: 600; color: var(--ink-dim);
+  background: none; border: 0; border-block-end: 3px solid transparent; margin-block-end: -1px; cursor: pointer;
+}
+.hi-tabs button:hover { color: var(--ink); }
+.hi-tabs button[aria-pressed="true"] { color: var(--ink); border-block-end-color: var(--ink); }
+.hi-chart svg { display: block; width: 100%; height: auto; max-height: 12rem; }
+.hi-scroll { overflow-x: auto; }
+.hi-table { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.hi-table th { padding: .4rem .8rem .5rem; text-align: start; font-size: .85rem; font-weight: 600; color: var(--ink-dim); white-space: nowrap; border-block-end: 1px solid var(--line-strong); }
+.hi-table td { padding: .65rem .8rem; white-space: nowrap; border-block-end: 1px solid var(--line); }
+.hi-table td.num { font-size: 1.2em; }
+.hi-table td.hi-key { font-weight: 700; }
+.hi-table tbody tr:hover { background: rgb(150 160 230 / .06); }
+.hi-clock { margin-inline-start: .6rem; color: var(--ink-dim); font-size: .85em; }
+.hi-zones { display: flex; width: 7rem; height: .55rem; gap: 2px; border-radius: 2px; overflow: hidden; background: var(--line); }
+.hi-zones i { display: block; min-width: 2px; }
+.hi-del { justify-self: start; padding: 0; font: inherit; font-size: .9rem; color: var(--ink-dim); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hi-del:hover { color: #ff7a8f; }
+
+/* settings, people & watches */
+.s-form { display: grid; gap: 1.2rem; }
+.s-form h2 { font-size: 1.8rem; }
+.s-form h3 { font-size: 1.2rem; margin-block-end: .3rem; }
+.s-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.field { display: grid; gap: .4rem; font-weight: 600; }
+.field select, .field input, .roster select, .roster input[type=text], .roster input[type=number] {
+  padding: .5rem .7rem; font: inherit; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: .6rem;
+}
+.hint { color: var(--ink-dim); font-size: .95rem; margin-block-end: .6rem; max-width: 62ch; }
+.roster-wrap { max-height: 40vh; overflow: auto; border: 1px solid var(--line); border-radius: .8rem; }
+.roster { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.roster th { position: sticky; top: 0; z-index: 1; padding: .5rem .6rem; text-align: start; background: var(--panel-hi); font-weight: 700; white-space: nowrap; }
+.roster td { padding: .25rem .5rem; border-block-end: 1px solid rgb(150 160 230 / .1); }
+.roster input[type=number] { width: 5.5rem; }
+.roster input[type=text] { width: 100%; min-width: 9rem; }
+.roster input[type=checkbox] { width: 1.2rem; height: 1.2rem; accent-color: var(--paper); }
+.r-max { color: var(--ink); font-weight: 700; font-size: 1.2rem; text-align: start; }
+.roster-empty { padding: 1.2rem; text-align: center; color: var(--ink-dim); }
+.r-watch { white-space: nowrap; }
+.w-state { display: inline-block; max-width: 13rem; margin-inline-end: .6rem; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; color: var(--ink-dim); }
+.w-state[data-state="on"] { color: var(--z3); font-weight: 700; }
+.w-state[data-state="lost"] { color: var(--z4); font-weight: 700; }
+.mini-btn { padding: .3rem .8rem; font-weight: 700; background: transparent; border: 1px solid var(--line-strong); border-radius: 99px; cursor: pointer; }
+.mini-btn:hover { background: var(--panel-hi); }
+.mini-btn.danger { padding-inline: .6rem; color: var(--ink-dim); }
+.mini-btn.danger:hover { color: #ff7a8f; border-color: #ff7a8f; }
+.add-btn { justify-self: start; margin-block-start: .7rem; padding: .5rem 1.1rem; }
+.s-btns { display: flex; gap: .7rem; justify-content: flex-start; }
+.primary {
+  padding: .7rem 1.6rem; font-weight: 800; color: var(--on-paper);
+  background: var(--paper); border: 0; border-radius: .8rem; cursor: pointer;
+}
+.primary:hover { background: #fff; }
+.ghost {
+  padding: .7rem 1.4rem; font-weight: 700;
+  background: transparent; border: 1px solid var(--line-strong); border-radius: .8rem; cursor: pointer;
+}
+.ghost:hover { background: var(--panel-hi); }
+
+.equip-field { max-width: 36rem; margin-block-end: .5rem; }
+
+/* studio bracelets: who wears which one */
+dialog.hist#bracelets { width: min(56rem, 94vw); }
+.br-list { display: grid; gap: .6rem; max-height: 52vh; overflow: auto; padding-block: .1rem; }
+.br-row {
+  display: grid;
+  grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+  align-items: center;
+  gap: .6rem 1rem;
+  padding: .7rem .9rem;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-inline-start: .3rem solid var(--z3);
+  border-radius: .9rem;
+}
+.br-row[data-state="lost"] { border-inline-start-color: var(--z4); }
+.br-row[data-set=""] { border-inline-start-color: var(--line-strong); }
+.br-id { display: grid; gap: .15rem; min-width: 0; }
+.br-label {
+  width: 100%; padding: .1rem .2rem; font: inherit; font-size: 1.35rem; font-weight: 800; color: var(--ink);
+  background: transparent; border: 0; border-block-end: 1px dashed transparent; border-radius: 0;
+}
+.br-label:hover, .br-label:focus { border-block-end-color: var(--line-strong); outline: none; }
+.br-dev { padding-inline: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-dim); font-size: .85rem; }
+.br-who, .br-new input, .br-new select {
+  padding: .55rem .7rem; font: inherit; color: var(--ink);
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: .6rem;
+}
+.br-who { width: 100%; font-size: 1.1rem; font-weight: 600; }
+.br-new { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 6rem 6rem 7rem; gap: .6rem; }
+.br-new input, .br-new select { width: 100%; }
+.br-err { padding: .6rem .9rem; font-weight: 700; color: #ff9aa9; background: rgb(255 61 90 / .12); border-radius: .7rem; }
+.as-new { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+.as-wide { grid-column: 1 / -1; }
+.as-new input, .as-new select { width: 100%; }
+
+/* how to connect a watch */
+.help-warn { margin-block-end: 1rem; padding: .7rem 1rem; font-weight: 700; color: #ff9aa9; background: rgb(255 61 90 / .12); border-radius: .8rem; }
+.help-steps { display: grid; gap: .6rem; margin: 0 0 1.4rem; padding-inline-start: 1.4rem; font-size: 1.1rem; max-width: 68ch; }
+.help-steps li::marker { font-family: var(--digits); font-weight: 700; font-size: 1.3em; color: var(--ink-dim); }
+#help h3 { font-size: 1.2rem; margin-block-end: .6rem; }
+.help-brands { display: grid; margin: 0 0 1rem; border: 1px solid var(--line); border-radius: .8rem; overflow: hidden; }
+.help-brands > div { display: grid; grid-template-columns: 15rem 1fr; gap: 1rem; padding: .55rem 1rem; border-block-end: 1px solid var(--line); }
+.help-brands > div:last-child { border-block-end: 0; }
+.help-brands dt { font-weight: 800; direction: ltr; text-align: end; unicode-bidi: plaintext; }
+.help-brands dd { margin: 0; color: var(--ink-dim); }
+
+/* A trainee whose watch is being picked from the browser's list right now. */
+.tile.pending, .tile.pending.off { opacity: 1; border-style: dashed; border-color: var(--paper); animation: pending 1.4s ease-in-out infinite; }
+@keyframes pending { 50% { box-shadow: 0 0 0 .5rem rgb(243 245 255 / .16), 0 0 2.4rem rgb(243 245 255 / .25); } }
+.tile.pending .badge { background: var(--paper); }
+.w-tag { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+
+/* is this the right device? */
+.ch-hr { display: flex; align-items: baseline; justify-content: center; gap: .8rem; padding: .6rem 0 .2rem; }
+.ch-hr b { font-size: 6rem; font-weight: 800; line-height: 1; color: var(--ink-dim); }
+.ch-hr b[data-live="1"] { color: var(--z3); text-shadow: 0 0 1.6rem rgb(39 214 128 / .4); }
+.ch-hr small { font-size: 1.3rem; color: var(--ink-dim); font-weight: 700; }
+
+/* check-in: all the waiting watches, each onto its trainee */
+dialog.checkin { width: min(82rem, 96vw); height: min(52rem, 92vh); display: none; flex-direction: column; gap: .9rem; }
+dialog.checkin[open] { display: flex; }
+.ci-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.2rem; }
+.ci-head h2 { font-size: 2rem; font-weight: 800; }
+.ci-head-actions { display: flex; align-items: center; gap: 1rem; flex: none; }
+.ci-count { display: grid; justify-items: end; line-height: 1.1; }
+.ci-count b { font-size: 2.2rem; font-weight: 800; }
+.ci-count small { color: var(--ink-dim); font-size: .85rem; }
+.ci-msg { min-height: 1.4em; color: var(--z3); font-weight: 700; }
+.ci-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 18rem minmax(0, 1fr); gap: 1.2rem; }
+.ci-people, .ci-devs { min-height: 0; display: flex; flex-direction: column; gap: .6rem; }
+.ci-body h3 { font-size: 1.1rem; font-weight: 800; color: var(--ink-dim); }
+.ci-plist { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: grid; align-content: start; gap: .4rem; overflow: auto; }
+.ci-person {
+  width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .6rem;
+  padding: .65rem .9rem; font: inherit; font-weight: 700; color: var(--ink); text-align: start; cursor: pointer;
+  background: rgb(255 255 255 / .04); border: 1px solid var(--line); border-radius: .9rem;
+  transition: background-color .15s, border-color .15s;
+}
+.ci-person:hover { background: rgb(255 255 255 / .1); }
+.ci-person small { font-size: .8rem; font-weight: 600; color: var(--ink-dim); white-space: nowrap; }
+.ci-person small[data-on="1"] { color: var(--z3); }
+.ci-person[aria-pressed="true"] { color: var(--on-paper); background: linear-gradient(180deg, #fff, #dde2ff); border-color: transparent; }
+.ci-person[aria-pressed="true"] small { color: #3a4170; }
+.ci-add { display: flex; gap: .4rem; }
+.ci-add input { flex: 1; min-width: 0; padding: .5rem .7rem; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); border-radius: .8rem; }
+.ci-add input:focus { outline: none; border-color: var(--accent, #8f9bff); box-shadow: 0 0 0 .2rem rgb(143 155 255 / .25); }
+.ci-devs-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.ci-tap { display: flex; align-items: center; gap: .5rem; font-size: .95rem; color: var(--ink-dim); cursor: pointer; }
+.ci-tap input { width: 1.1rem; height: 1.1rem; accent-color: var(--paper); }
+.ci-devs-list { flex: 1; min-height: 0; display: grid; align-content: start; gap: .45rem; overflow: auto; padding: .15rem; }
+.ci-devs .link-btn { align-self: start; }
+.ci-dev {
+  display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) 2.2rem 4.4rem minmax(11rem, auto); align-items: center; gap: .9rem;
+  padding: .55rem .9rem; background: rgb(5 8 20 / .55);
+  border: 1px solid var(--line); border-inline-start: .3rem solid var(--line-strong); border-radius: 1rem;
+  transition: border-color .2s, background-color .2s, box-shadow .2s;
+}
+.ci-dev[data-state="assigned"] { border-inline-start-color: var(--z3); }
+.ci-dev[data-state="busy"] { border-inline-start-color: var(--z4); }
+/* the watch held next to the computer */
+.ci-dev[data-near="1"] { border-color: var(--z3); background: rgb(39 214 128 / .13); box-shadow: 0 0 1.6rem rgb(39 214 128 / .3); }
+.ci-label {
+  width: 100%; padding: .1rem .2rem; font: inherit; font-family: var(--digits); font-size: 2rem; font-weight: 800; text-align: center; color: var(--ink);
+  background: rgb(255 255 255 / .06); border: 1px solid transparent; border-radius: .7rem;
+}
+.ci-label:hover, .ci-label:focus { outline: none; border-color: var(--line-strong); }
+.ci-dinfo { display: grid; min-width: 0; }
+.ci-dname { font-size: 1.15rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ci-dsub { color: var(--ink-dim); font-size: .85rem; direction: ltr; text-align: start; }
+.ci-sig { display: flex; align-items: flex-end; gap: 2px; height: 1.5rem; }
+.ci-sig i { width: .3rem; background: var(--line-strong); border-radius: 2px; }
+.ci-sig i:nth-child(1) { height: 30%; } .ci-sig i:nth-child(2) { height: 52%; } .ci-sig i:nth-child(3) { height: 76%; } .ci-sig i:nth-child(4) { height: 100%; }
+.ci-sig[data-lvl="0"] i:nth-child(-n+1), .ci-sig[data-lvl="1"] i:nth-child(-n+1), .ci-sig[data-lvl="2"] i:nth-child(-n+2),
+.ci-sig[data-lvl="3"] i:nth-child(-n+3), .ci-sig[data-lvl="4"] i { background: var(--z3); }
+.ci-bpm { font-size: 2rem; font-weight: 800; text-align: end; color: var(--ink-dim); }
+.ci-bpm[data-live="1"] { color: var(--z3); }
+.ci-act { display: flex; align-items: center; justify-content: flex-end; gap: .6rem; }
+.ci-owner { font-weight: 800; }
+.ci-busy { color: var(--z4); font-weight: 700; }
+.ci-assign {
+  padding: .5rem 1.1rem; font: inherit; font-weight: 800; color: var(--on-paper); white-space: nowrap; cursor: pointer;
+  background: linear-gradient(180deg, #fff, #dde2ff); border: 0; border-radius: 99px;
+}
+.ci-assign:disabled { color: var(--ink-dim); background: rgb(255 255 255 / .06); cursor: default; }
+
+
+
+/* rooms */
+.room-chip {
+  direction: rtl; display: flex; align-items: center; gap: .55rem;
+  padding: .4rem 1.1rem; font-size: 1.2rem; white-space: nowrap; cursor: pointer;
+  color: var(--ink); background: rgb(255 255 255 / .07);
+  border: 1px solid rgb(255 255 255 / .16); border-radius: 99px;
+}
+.room-chip small { color: var(--ink-dim); font-size: .85em; font-weight: 600; }
+.room-chip b { font-weight: 800; }
+.room-chip:hover { background: rgb(255 255 255 / .13); }
+.room-chip[data-empty="1"] { color: var(--on-paper); background: var(--z4); border-color: transparent; }
+.rm-list { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; }
+.rm-btn {
+  padding: 1.1rem .8rem; font: inherit; font-size: 1.4rem; font-weight: 800; color: var(--ink); cursor: pointer;
+  background: rgb(255 255 255 / .05); border: 1px solid var(--line-strong); border-radius: 1.1rem;
+  transition: background-color .15s, transform .12s;
+}
+.rm-btn:hover { background: rgb(255 255 255 / .12); }
+.rm-btn:active { transform: scale(.98); }
+.rm-btn[aria-pressed="true"] { color: var(--on-paper); background: linear-gradient(180deg, #fff, #dde2ff); border-color: transparent; }
+.rm-h { margin-block-start: 1.2rem; }
+.rooms-editor { display: grid; gap: .5rem; max-width: 30rem; }
+.rm-edit { display: flex; gap: .5rem; }
+.rm-edit input {
+  flex: 1; min-width: 0; padding: .5rem .7rem; font: inherit; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line-strong); border-radius: .8rem;
+}
+.rm-edit input:focus { outline: none; border-color: var(--accent, #8f9bff); box-shadow: 0 0 0 .2rem rgb(143 155 255 / .25); }
+.hi-who .hi-room { font: inherit; font-size: 1rem; font-weight: 600; padding: .3rem .8rem; color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); border-radius: .8rem; }
+.hi-who .hi-room[hidden] { display: none; }
+
+/* ================= modern layer =================
+   Deeper base, glass panels, soft glow in the colour of each heart-rate zone.
+   Large static panels blur what is behind them; the tiles do not, so a full wall of
+   tiles stays smooth on a TV. Everything here overrides the plain rules above. */
+:root {
+  --bg: #05070f;
+  --panel: #0b1022;
+  --panel-hi: #161e3d;
+  --line: rgb(170 180 255 / .10);
+  --line-strong: rgb(170 180 255 / .24);
+  --ink-dim: #8c95bb;
+  --radius: 1.5rem;
+  --accent: #8f9bff;
+  --panel-fill: linear-gradient(180deg, rgb(255 255 255 / .06), rgb(255 255 255 / .012) 60%), rgb(12 17 38 / .72);
+  --panel-edge: inset 0 1px 0 rgb(255 255 255 / .08), 0 1rem 2.4rem rgb(0 0 0 / .28);
+}
+
+body {
+  background:
+    radial-gradient(64rem 40rem at 88% -12%, rgb(99 102 241 / .24), transparent 62%),
+    radial-gradient(52rem 36rem at 4% 108%, rgb(14 165 233 / .15), transparent 62%),
+    radial-gradient(44rem 30rem at 50% 45%, rgb(168 85 247 / .06), transparent 72%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+.bar, .board, .legend, .s-title, .podium, .s-table-wrap, .empty-steps li, .watch-chip {
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+.bar { border-radius: 1.7rem; }
+.kpi { border-inline-end-color: rgb(170 180 255 / .08); }
+.title h1 {
+  background: linear-gradient(180deg, #ffffff 25%, #aab4ff);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent; color: transparent;
+}
+.live-dot { -webkit-text-fill-color: initial; box-shadow: 0 0 .9rem rgb(255 61 90 / .8); }
+.ecg { stroke: #7380c9; }
+
+/* tiles */
+.tile {
+  border-width: .11rem;
+  border-color: color-mix(in oklab, var(--zc) 70%, transparent);
+  border-radius: 1.7rem;
+  background: linear-gradient(160deg, rgb(255 255 255 / .07), rgb(255 255 255 / .012) 45%), rgb(9 13 31 / .78);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .10),
+    0 1.1rem 2.2rem rgb(0 0 0 / .38),
+    0 0 2.4rem -.3rem color-mix(in oklab, var(--zc) 42%, transparent);
+}
+.tile:hover { border-color: var(--zc); }
+.tile.off { box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 1.1rem 2.2rem rgb(0 0 0 / .3); }
+.tile::before {
+  background: linear-gradient(to top, color-mix(in oklab, var(--zc) 38%, transparent), color-mix(in oklab, var(--zc) 8%, transparent));
+  border-block-start-color: color-mix(in oklab, var(--zc) 70%, transparent);
+}
+.bpm b { text-shadow: 0 0 1.6rem color-mix(in oklab, var(--zc) 55%, transparent); }
+.ring .prog { filter: drop-shadow(0 0 .35rem color-mix(in oklab, var(--zc) 75%, transparent)); }
+.ring .track { stroke: rgb(170 180 255 / .14); }
+.badge { background: linear-gradient(180deg, color-mix(in oklab, var(--zc) 100%, #fff 18%), var(--zc)); box-shadow: 0 .25rem .8rem color-mix(in oklab, var(--zc) 40%, transparent); }
+.w-tag { background: rgb(255 255 255 / .08); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
+
+/* leaderboard */
+.board { border-radius: 1.7rem; }
+.board h2 { border-block-end-color: rgb(170 180 255 / .10); }
+.row { border-block-end-color: rgb(170 180 255 / .07); }
+.row:last-child { border-block-end: 0; }
+
+/* footer */
+.legend { background: var(--panel-fill); }
+.lg-count { box-shadow: 0 .15rem .5rem color-mix(in oklab, var(--zc) 45%, transparent); }
+.icon-btn, .pill-btn {
+  background: rgb(255 255 255 / .05);
+  border-color: rgb(255 255 255 / .10);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.icon-btn:hover, .pill-btn:hover { background: rgb(255 255 255 / .11); border-color: rgb(255 255 255 / .22); }
+.pill-btn.solid, .primary {
+  background: linear-gradient(180deg, #ffffff, #dde2ff);
+  border-color: transparent;
+  box-shadow: 0 .5rem 1.4rem rgb(120 130 255 / .28), inset 0 -.12rem 0 rgb(80 90 200 / .18);
+}
+.pill-btn.solid:hover, .primary:hover { background: linear-gradient(180deg, #ffffff, #eef0ff); }
+.ghost { border-color: rgb(255 255 255 / .16); }
+.watch-chip { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .05); }
+
+/* empty state */
+.empty {
+  border: 1px solid var(--line);
+  border-radius: 1.7rem;
+  background:
+    radial-gradient(34rem 18rem at 50% 34%, rgb(99 102 241 / .16), transparent 70%),
+    var(--panel-fill);
+}
+.empty h2 { background: linear-gradient(180deg, #fff 30%, #aab4ff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+
+/* summary */
+.s-title, .podium, .s-table-wrap { border-radius: 1.7rem; }
+.pod-card { background: rgb(7 10 24 / .8); border-radius: 1.1rem; }
+.s-table th { color: var(--ink-dim); font-weight: 700; }
+.s-table th.z1 { color: var(--z1); } .s-table th.z2 { color: var(--z2); }
+.s-table th.z3 { color: var(--z3); } .s-table th.z4 { color: var(--z4); } .s-table th.z5 { color: var(--z5); }
+.s-table tbody tr { transition: background-color .15s; }
+.s-table tbody tr:hover { background: rgb(170 180 255 / .06); }
+
+/* dialogs and form fields */
+dialog {
+  background: linear-gradient(180deg, rgb(255 255 255 / .07), rgb(255 255 255 / .015) 50%), rgb(13 18 40 / .88);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  backdrop-filter: blur(26px) saturate(150%);
+  border-color: rgb(255 255 255 / .12);
+  border-radius: 1.9rem;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .09), 0 2.4rem 6rem rgb(0 0 0 / .6);
+}
+dialog::backdrop { background: rgb(3 5 14 / .72); backdrop-filter: blur(8px); }
+.field select, .field input, .roster select, .roster input[type=text], .roster input[type=number],
+.br-who, .br-new input, .br-new select, .hi-who select { border-radius: .8rem; }
+.field select, .field input, .roster select, .roster input[type=text], .roster input[type=number],
+.br-who, .br-new input, .br-new select {
+  transition: border-color .15s, box-shadow .15s;
+}
+.field select:focus, .field input:focus, .roster select:focus, .roster input:focus,
+.br-who:focus, .br-new input:focus, .br-new select:focus {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 .2rem rgb(143 155 255 / .25);
+}
+.stat { background: rgb(5 8 20 / .6); border-radius: 1.1rem; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .05); }
+#dChart { border-radius: 1.1rem; }
+.br-row { border-radius: 1.1rem; background: rgb(5 8 20 / .55); }
+.roster-wrap { border-radius: 1rem; }
+.hi-tabs button[aria-pressed="true"] { border-block-end-color: var(--accent); }
+:focus-visible { outline-color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .row, .ring .prog, .tile, .tile::before, .tools { transition: none; }
+  .live-dot, .w-dot, dialog, .tile.pending { animation: none !important; }
+  .ecg path, .empty-art path { animation: none; stroke-dashoffset: 0; }
+}
+
+/* narrow screens (laptop/phone check) */
+@media (max-width: 900px) {
+  html { font-size: 12px; }
+  body { height: auto; overflow: auto; }
+  .view { height: auto; min-height: 100vh; }
+  .bar { flex-wrap: wrap; }
+  .kpi { flex: 1 1 40%; padding: .6rem 1rem; border: 0 !important; }
+  .title { order: -1; flex-basis: 100%; padding-block: .7rem; }
+  .ecg { display: none; }
+  .stage { grid-template-columns: 1fr; }
+  .grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: none; grid-auto-rows: 14rem; }
+  .empty { min-height: 28rem; }
+  .empty h2 { font-size: 2.2rem; }
+  .empty-actions { flex-wrap: wrap; justify-content: center; }
+  .board { min-height: 40rem; }
+  .stage.is-empty .board { display: none; }
+  .foot { flex-direction: column; }
+  .legend { flex-wrap: wrap; gap: .6rem 1rem; border-radius: 1rem; }
+  .tools { flex-wrap: wrap; }
+  .watch-chip { flex-basis: 100%; max-width: none; }
+  .s-title { flex-wrap: wrap; }
+  .s-actions { margin-inline-start: 0; }
+  .s-grid { grid-template-columns: 1fr; }
+  .d-stats { grid-template-columns: repeat(2, 1fr); }
+  .s-row, .as-new { grid-template-columns: 1fr; }
+  .br-row { grid-template-columns: 1fr; }
+  .ci-body { grid-template-columns: 1fr; overflow: auto; }
+  .ci-dev { grid-template-columns: 3.4rem minmax(0, 1fr) 2rem 3.6rem; }
+  .ci-act { grid-column: 1 / -1; }
+  dialog.checkin { height: 92vh; }
+  .br-new { grid-template-columns: 1fr 1fr; }
+  .empty-steps { flex-direction: column; align-items: stretch; }
+  .podium { container-type: normal; }
+  .avatar, .pod.p1 .avatar { width: 7rem; height: 7rem; font-size: 2.4rem; }
+  .pod.p1 .avatar { width: 9rem; height: 9rem; font-size: 3rem; }
+  .pod-step { height: 3.5rem; font-size: 2.2rem; }
+  .pod.p1 .pod-step { height: 6rem; font-size: 3rem; }
+  .pod.p2 .pod-step { height: 4.6rem; }
+  .help-brands > div { grid-template-columns: 1fr; gap: .1rem; }
+  .help-brands dt { text-align: start; }
+}
+  </style>
 </head>
 <body data-view="live" data-layout="ref" data-mode="live">
 
@@ -383,12 +1388,2244 @@
     <p class="hint">השעון לא ברשימה? מוודאים שהשידור פועל ושהשעון לא מחובר כרגע למכשיר אחר, ואז לוחצים על "הצגת כל המכשירים" שמופיע אחרי שסוגרים את הרשימה.</p>
   </dialog>
 
-  <script src="js/core.js"></script>
-  <script src="js/demo.js"></script>
-  <script src="js/ble.js"></script>
-  <script src="js/charts.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/history.js"></script>
-  <script src="js/main.js"></script>
+  <script>
+/* Core model: heart-rate zones and a session that holds every participant.
+   Any data source (demo simulator now, Bluetooth / ANT+ later) only needs to
+   call session.push(userId, bpm, dtSeconds). */
+window.HR = window.HR || {};
+
+(function (HR) {
+  // Zones by % of the participant's max heart rate (fixed from her age at the
+  // start of the workout, so everyone is measured fairly).
+  // `rate` = effort points earned per minute in the zone.
+  HR.ZONES = [
+    { id: 0, tag: '',   name: 'מנוחה',     min: 0,  label: 'עד 49%', color: '#6a7597', rate: 0 },
+    { id: 1, tag: 'Z1', name: 'קל מאוד',   min: 50, label: '50–59%', color: '#3d7bff', rate: 1 },
+    { id: 2, tag: 'Z2', name: 'קל',        min: 60, label: '60–69%', color: '#22c7f0', rate: 2 },
+    { id: 3, tag: 'Z3', name: 'בינוני',    min: 70, label: '70–79%', color: '#27d680', rate: 3 },
+    { id: 4, tag: 'Z4', name: 'קשה',       min: 80, label: '80–89%', color: '#ffc21f', rate: 4 },
+    { id: 5, tag: 'Z5', name: 'מקסימום',   min: 90, label: '90%+',   color: '#ff3d5a', rate: 5 }
+  ];
+
+  HR.zoneOf = function (pct) {
+    for (let i = HR.ZONES.length - 1; i >= 0; i--) {
+      if (pct >= HR.ZONES[i].min) return HR.ZONES[i];
+    }
+    return HR.ZONES[0];
+  };
+
+  /** Max heart rate from age at the start of the workout (classic 220 - age). */
+  HR.maxHrForAge = age => 220 - age;
+
+  /** Calories per minute from heart rate (Keytel et al. 2005). An estimate. */
+  HR.kcalPerMin = function (u, hr) {
+    const w = u.weight || 65, a = u.age;
+    const kj = u.sex === 'm'
+      ? -55.0969 + 0.6309 * hr + 0.1988 * w + 0.2017 * a
+      : -20.4022 + 0.4472 * hr - 0.1263 * w + 0.074 * a;
+    return Math.max(0, kj / 4.184);
+  };
+
+  HR.Session = class Session {
+    constructor() {
+      this.users = [];
+      this.elapsed = 0;          // seconds of workout time
+      this.maxHistory = 3600;    // keep up to an hour of 1 Hz samples
+      this.ended = false;
+    }
+
+    /** Start a workout: max HR is computed once, from age at this moment. */
+    setUsers(list) {
+      this.elapsed = 0;
+      this.ended = false;
+      this.users = list.map(u => this._fresh(u));
+    }
+
+    _fresh(u) {
+      return {
+        sex: 'f', weight: 65,
+        ...u,
+        ageAtStart: u.age,
+        maxHr: HR.maxHrForAge(u.age),
+        hr: 0, pct: 0, zone: HR.ZONES[0],
+        history: [], points: 0, kcal: 0,
+        zoneSecs: [0, 0, 0, 0, 0, 0],
+        peak: 0, sum: 0, n: 0,
+        lastSeen: 0, live: false
+      };
+    }
+
+    /** Someone joins mid-workout (a watch was just connected): the others keep their numbers. */
+    addUser(u) { if (!this.byId(u.id)) this.users.push(this._fresh(u)); }
+
+    removeUser(id) { this.users = this.users.filter(u => u.id !== id); }
+
+    /** Profile edit during a workout: the name changes at once, and max HR follows the new age. */
+    updateProfile(id, p) {
+      const u = this.byId(id);
+      if (!u) return;
+      u.name = p.name; u.age = p.age; u.weight = p.weight; u.sex = p.sex;
+      u.ageAtStart = p.age;
+      u.maxHr = HR.maxHrForAge(p.age);
+    }
+
+    byId(id) { return this.users.find(u => u.id === id); }
+
+    push(id, bpm, dt = 1) {
+      const u = this.byId(id);
+      if (!u || !(bpm > 0)) return;
+      u.hr = Math.round(bpm);
+      u.pct = (u.hr / u.maxHr) * 100;
+      u.zone = HR.zoneOf(Math.round(u.pct));   // same rounded number the screen shows
+      u.history.push(u.hr);
+      if (u.history.length > this.maxHistory) u.history.shift();
+      u.zoneSecs[u.zone.id] += dt;
+      u.points += (u.zone.rate * dt) / 60;
+      u.kcal += (HR.kcalPerMin(u, u.hr) * dt) / 60;
+      u.peak = Math.max(u.peak, u.hr);
+      u.sum += u.hr * dt;
+      u.n += dt;
+      u.lastSeen = performance.now();
+      u.live = true;
+    }
+
+    get ranking() {
+      return [...this.users].sort((a, b) => b.points - a.points);
+    }
+
+    get totalKcal() { return this.users.reduce((s, u) => s + u.kcal, 0); }
+
+    avgOf(u) { return u.n ? Math.round(u.sum / u.n) : 0; }
+  };
+})(window.HR);
+  </script>
+  <script>
+/* Demo data source: simulates an aerobics class for up to 20 people. */
+(function (HR) {
+  HR.ROSTER = [
+    ['דניאלה לוי', 31, 62], ['מיכל כהן', 27, 58], ['ענבר ביטון', 34, 66], ['רוני פרץ', 25, 60],
+    ['יעל מזרחי', 41, 70], ['שיר אברהם', 29, 57], ['נועה דהן', 38, 64], ['לירון פרידמן', 33, 61],
+    ['מאי שפירא', 24, 55], ['טל גולן', 36, 68], ['הדס אזולאי', 44, 72], ['עדי חדד', 30, 59],
+    ['ספיר כץ', 52, 75], ['גל אביב', 28, 56], ['אורית רוזן', 47, 78], ['אלה שטרן', 23, 54],
+    ['נטע בר', 35, 63], ['תמר ישראלי', 40, 67], ['רותם קורן', 26, 60], ['ליאת מלכה', 45, 73]
+  ].map(([name, age, weight], i) => ({ id: 'u' + (i + 1), name, age, weight, sex: 'f', present: true }));
+
+  // Zohar Barda leads the roster. Age and weight are placeholders until she enters hers in Settings.
+  HR.ROSTER.unshift({ id: 'u21', name: 'זוהר ברדה', age: 35, weight: 62, sex: 'f', present: true });
+
+  // Class intensity over a 16-minute loop, as % of max heart rate.
+  const CURVE = [
+    [0, 50], [120, 62], [240, 72], [420, 76], [450, 88], [540, 89],
+    [570, 62], [600, 62], [630, 90], [720, 92], [750, 70], [960, 52]
+  ];
+  const LOOP = 960;
+
+  function intensityAt(t) {
+    t = ((t % LOOP) + LOOP) % LOOP;
+    for (let i = 1; i < CURVE.length; i++) {
+      if (t <= CURVE[i][0]) {
+        const [t0, v0] = CURVE[i - 1], [t1, v1] = CURVE[i];
+        return v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
+      }
+    }
+    return CURVE[CURVE.length - 1][1];
+  }
+
+  const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.6;
+
+  HR.DemoSource = class DemoSource {
+    constructor(session, onTick) {
+      this.session = session;
+      this.onTick = onTick;
+      this.t = 0;
+      this.speed = 1;
+      this.timer = null;
+      this.sim = new Map();
+      this.skip = new Set();     // users fed by a real device instead of the simulator
+    }
+
+    init() {
+      this.t = 0;
+      this.sim.clear();
+      for (const u of this.session.users) {
+        this.sim.set(u.id, {
+          fit: 0.92 + Math.random() * 0.17,       // personal effort factor
+          lag: -15 + Math.random() * 30,          // seconds off the class beat
+          hr: 66 + Math.random() * 16
+        });
+      }
+    }
+
+    step() {
+      this.t += 1;
+      for (const u of this.session.users) {
+        if (this.skip.has(u.id)) continue;
+        const s = this.sim.get(u.id);
+        const target = (intensityAt(this.t + s.lag) / 100) * s.fit * u.maxHr;
+        s.hr += (target - s.hr) * 0.08 + gauss();
+        s.hr = Math.max(58, Math.min(u.maxHr * 1.02, s.hr));
+        this.session.push(u.id, s.hr, 1);
+      }
+      this.session.elapsed = this.t;
+    }
+
+    /** Run `seconds` of class instantly so the screen opens mid-workout. */
+    prime(seconds) { for (let i = 0; i < seconds; i++) this.step(); }
+
+    start() {
+      this.stop();
+      this.timer = setInterval(() => { this.step(); this.onTick && this.onTick(); }, 1000 / this.speed);
+    }
+
+    stop() { if (this.timer) clearInterval(this.timer); this.timer = null; }
+
+    setSpeed(x) { this.speed = x; if (this.timer) this.start(); }
+  };
+})(window.HR);
+  </script>
+  <script>
+/* Bluetooth heart-rate source (Web Bluetooth, standard GATT "Heart Rate" service 0x180D).
+   Works with any watch / strap that broadcasts heart rate (Polar, Garmin "broadcast HR",
+   Amazfit/Xiaomi "HR sharing", most chest straps...).
+   Needs Chrome or Edge, and a secure origin (https or http://localhost).
+   One BleSource per watch: the board holds several at once, one for each participant. */
+(function (HR) {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  HR.BleSource = class BleSource {
+    /** @param {(bpm:number, dt:number)=>void} onBpm  @param {(state:string, info?:any)=>void} onState */
+    constructor(onBpm, onState) {
+      this.onBpm = onBpm;
+      this.onState = onState || (() => {});
+      this.device = null;
+      this.char = null;
+      this.last = 0;
+      this.manual = false;       // true once we asked for the disconnect ourselves
+      this._handler = e => this._onValue(e);
+      this._gone = () => { if (!this.manual) this._lost(); };
+    }
+
+    static get supported() { return !!(navigator.bluetooth && window.isSecureContext); }
+
+    /** Chrome can hand back devices that were chosen from the list before (no list needed). */
+    static get canReconnect() { return !!(navigator.bluetooth && window.isSecureContext && typeof navigator.bluetooth.getDevices === 'function'); }
+
+    /** A device chosen earlier, by its id; null when the browser does not keep it. */
+    static async knownDevice(id) {
+      if (!BleSource.canReconnect) return null;
+      try { return (await navigator.bluetooth.getDevices()).find(d => d.id === id) || null; }
+      catch (e) { return null; }
+    }
+
+    get connected() { return !!(this.device && this.device.gatt && this.device.gatt.connected); }
+    get id() { return this.device ? this.device.id : null; }
+    /** Short tag from the device id, to tell apart devices that have no name or share one (two iPhones). */
+    static shortId(id) { return String(id || '').replace(/[^A-Za-z0-9]/g, '').slice(-4).toLowerCase(); }
+    /** The device's own name, else the name it reports over Bluetooth, else "device <tag>". */
+    get name() {
+      if (!this.device) return 'שעון';
+      return this.device.name || this.gattName || ('מכשיר ' + BleSource.shortId(this.device.id));
+    }
+
+    /** @param {{all?:boolean}} opt  all=true lists every nearby Bluetooth device, for watches
+     *  that broadcast heart rate without advertising the service. */
+    async connect(opt = {}) {
+      if (!BleSource.supported) throw new Error('unsupported');
+      this.onState('choosing');
+      const optionalServices = ['heart_rate', 'battery_service', 'device_information', 'generic_access'];
+      const device = await navigator.bluetooth.requestDevice(
+        opt.all ? { acceptAllDevices: true, optionalServices }
+                : { filters: [{ services: ['heart_rate'] }], optionalServices }
+      );
+      this.device = device;
+      this.manual = false;
+      device.addEventListener('gattserverdisconnected', this._gone);
+      this.onState('connecting', { name: this.name });
+      try {
+        await this._open();
+      } catch (e) {
+        this.manual = true;
+        try { device.gatt.disconnect(); } catch (x) { /* never connected */ }
+        const name = device.name;
+        this._cleanup();
+        if (e && e.message === 'no-hr-service') e.deviceName = name;
+        throw e;
+      }
+      this.onState('connected', { name: this.name });
+    }
+
+    /** Connect to a device the browser already knows, without the list. It must be switched on and near:
+     *  the connection is tried once the device is heard advertising (or after waitMs, if the browser cannot listen). */
+    async connectTo(device, waitMs = 8000) {
+      if (!BleSource.supported) throw new Error('unsupported');
+      this.onState('connecting', { name: device.name || ('מכשיר ' + BleSource.shortId(device.id)) });
+      await this._heard(device, waitMs);
+      this.device = device;
+      this.manual = false;
+      device.addEventListener('gattserverdisconnected', this._gone);
+      try {
+        await this._open();
+      } catch (e) {
+        this.manual = true;
+        try { device.gatt.disconnect(); } catch (x) { /* never connected */ }
+        const name = device.name;
+        this._cleanup();
+        if (e && e.message === 'no-hr-service') e.deviceName = name;
+        throw e;
+      }
+      this.onState('connected', { name: this.name });
+    }
+
+    /** Resolves once the device is heard advertising; rejects with name "NotInRange" after waitMs. */
+    _heard(device, waitMs) {
+      if (typeof device.watchAdvertisements !== 'function') return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const ac = new AbortController();
+        let over = false;
+        const end = heard => {
+          if (over) return;
+          over = true;
+          clearTimeout(timer); device.removeEventListener('advertisementreceived', onAd); ac.abort();
+          if (heard) resolve(); else reject(Object.assign(new Error('not-in-range'), { name: 'NotInRange' }));
+        };
+        const onAd = () => end(true);
+        const timer = setTimeout(() => end(false), waitMs);
+        device.addEventListener('advertisementreceived', onAd);
+        // A browser that cannot listen to this device is not a reason to give up: just try to connect.
+        device.watchAdvertisements({ signal: ac.signal }).catch(() => end(true));
+      });
+    }
+
+    async _open() {
+      const server = await this.device.gatt.connect();
+      let service;
+      try { service = await server.getPrimaryService('heart_rate'); }
+      catch (e) { throw new Error('no-hr-service'); }
+      if (this.char) { try { this.char.removeEventListener('characteristicvaluechanged', this._handler); } catch (e) { /* stale */ } }
+      this.char = await service.getCharacteristic('heart_rate_measurement');
+      this.char.addEventListener('characteristicvaluechanged', this._handler);
+      await this.char.startNotifications();
+      this.last = performance.now();
+      if (!this.device.name && !this.gattName) await this._readName(server);
+    }
+
+    /** Phones that broadcast heart rate often hide their name in the advertisement but still
+        answer the standard "Device Name" question once connected. Never blocks for long. */
+    async _readName(server) {
+      try {
+        const read = (async () => {
+          const ga = await server.getPrimaryService('generic_access');
+          const ch = await ga.getCharacteristic('gap.device_name');
+          return new TextDecoder().decode(await ch.readValue()).replace(/\0/g, '').trim();
+        })();
+        const name = await Promise.race([read, sleep(2500).then(() => '')]);
+        if (name) this.gattName = name.slice(0, 40);
+      } catch (e) { /* no name to read: the short tag stands in */ }
+    }
+
+    /** The link dropped by itself (out of range, watch asleep): try to get it back quietly. */
+    async _lost() {
+      if (this._retrying) return;
+      this._retrying = true;
+      this.onState('reconnecting', { name: this.name });
+      for (let i = 0; i < 8; i++) {
+        await sleep(1500 + i * 1500);
+        if (this.manual || !this.device) { this._retrying = false; return; }
+        try {
+          await this._open();
+          this._retrying = false;
+          this.onState('connected', { name: this.name, again: true });
+          return;
+        } catch (e) { /* still away, try again */ }
+      }
+      this._retrying = false;
+      const name = this.name;
+      this._cleanup();
+      this.onState('disconnected', { name });
+    }
+
+    disconnect() {
+      this.manual = true;
+      const name = this.name;
+      try { if (this.device && this.device.gatt.connected) this.device.gatt.disconnect(); } catch (e) { /* already gone */ }
+      this._cleanup();
+      this.onState('disconnected', { name, manual: true });
+    }
+
+    _cleanup() {
+      if (this.char) { try { this.char.removeEventListener('characteristicvaluechanged', this._handler); } catch (e) { /* ignore */ } }
+      if (this.device) this.device.removeEventListener('gattserverdisconnected', this._gone);
+      this.char = null; this.device = null;
+    }
+
+    /** Heart Rate Measurement: flags byte, then 8-bit or 16-bit bpm (flag bit 0). */
+    _onValue(e) {
+      const dv = e.target.value;
+      const flags = dv.getUint8(0);
+      const bpm = (flags & 1) ? dv.getUint16(1, true) : dv.getUint8(1);
+      const now = performance.now();
+      const dt = Math.min(2, Math.max(0.2, (now - this.last) / 1000));
+      this.last = now;
+      if (bpm > 0) this.onBpm(bpm, dt);
+    }
+  };
+})(window.HR);
+  </script>
+  <script>
+/* Canvas charts. Time flows right-to-left (RTL): oldest sample on the right,
+   newest toward the left, so it reads naturally for Hebrew viewers. */
+(function (HR) {
+  const LO = 0.40, HI = 1.05;   // visible range as a fraction of max HR
+
+  function prep(canvas) {
+    const r = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(r.width * dpr));
+    const h = Math.max(1, Math.round(r.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h, dpr };
+  }
+
+  /**
+   * data: array of bpm. opts: { window, maxHr, lineWidth, bands, dot }
+   */
+  HR.drawSeries = function (canvas, data, opts) {
+    const { ctx, w, h, dpr } = prep(canvas);
+    const N = opts.window;
+    const yOf = v => {
+      const f = (v / opts.maxHr - LO) / (HI - LO);
+      return h - Math.max(0, Math.min(1, f)) * h;
+    };
+
+    if (opts.bands) {
+      for (let z = 1; z < HR.ZONES.length; z++) {
+        const next = HR.ZONES[z + 1] ? HR.ZONES[z + 1].min : 105;
+        const y1 = yOf((next / 100) * opts.maxHr);
+        const y0 = yOf((HR.ZONES[z].min / 100) * opts.maxHr);
+        ctx.fillStyle = HR.ZONES[z].color + '1f';
+        ctx.fillRect(0, y1, w, y0 - y1);
+      }
+    }
+
+    const d = data.slice(-N);
+    if (d.length < 2) return;
+    const step = w / (N - 1);
+    ctx.lineWidth = (opts.lineWidth || 2) * dpr;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    for (let j = 1; j < d.length; j++) {
+      const x0 = w - (j - 1) * step, x1 = w - j * step;
+      const zone = HR.zoneOf((d[j] / opts.maxHr) * 100);
+      ctx.strokeStyle = zone.color;
+      ctx.beginPath();
+      ctx.moveTo(x0, yOf(d[j - 1]));
+      ctx.lineTo(x1, yOf(d[j]));
+      ctx.stroke();
+    }
+
+    if (opts.dot) {
+      const j = d.length - 1;
+      const x = w - j * step, y = yOf(d[j]);
+      const zone = HR.zoneOf((d[j] / opts.maxHr) * 100);
+      ctx.fillStyle = zone.color;
+      ctx.beginPath();
+      ctx.arc(Math.max(x, 4 * dpr), y, 3.5 * dpr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+})(window.HR);
+  </script>
+  <script>
+/* Rendering: live tiles, leaderboard, header numbers, summary screen, dialogs. */
+(function (HR) {
+  const $ = s => document.querySelector(s);
+  const STALE_MS = 6000;
+  const BOARD_ROWS = 10;
+  const RING_LEN = 2 * Math.PI * 42;
+  const MEDAL = ['#ffc21f', '#cfd6ea', '#e0894a'];
+
+  const crown = c => `<svg class="crown" viewBox="0 0 32 24" aria-hidden="true"><path d="M3 21 1 6l8 6 7-10 7 10 8-6-2 15z" fill="${c}"/></svg>`;
+  const FLAME = '<svg class="flame" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4c1 8 10 12 10 24a10 10 0 0 1-20 0c0-5 3-8 5-11 1 4 3 5 4 5 1-6-1-11 1-18z" fill="currentColor"/></svg>';
+
+  const pad = n => String(n).padStart(2, '0');
+  const fmtTime = s => { s = Math.floor(s); return pad(Math.floor(s / 60)) + ':' + pad(s % 60); };
+  const fmtInt = n => Math.round(n).toLocaleString('en-US');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const initials = name => name.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('');
+
+  /** Pick columns x rows so tiles come out close to a 1.3:1 landscape card. */
+  function gridShape(n, areaAspect) {
+    let best = null;
+    for (let cols = n < 3 ? 1 : 2; cols <= 7; cols++) {
+      const rows = Math.ceil(n / cols);
+      if (rows * cols < n) continue;
+      const tileAspect = areaAspect * rows / cols;
+      const portrait = tileAspect < 1.05 ? 0.6 : 0;   // tall, narrow tiles squeeze the text
+      const score = Math.abs(Math.log(tileAspect / 1.3)) + portrait + (cols * rows - n) * 0.12;
+      if (!best || score < best.score) best = { cols, rows, score };
+    }
+    return best;
+  }
+
+  HR.UI = class UI {
+    constructor(session) {
+      this.session = session;
+      this.tiles = new Map();
+      this.rows = new Map();
+      this.openId = null;
+      this.buildLegend();
+      this.bindDialogs();
+      this.tickClock();
+      setInterval(() => this.tickClock(), 1000);
+    }
+
+    tickClock() {
+      const d = new Date();
+      $('#nowClock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    }
+
+    /* ---------- build ---------- */
+    buildLegend() {
+      const ul = $('#legend');
+      ul.innerHTML = '';
+      this.legendCounts = HR.ZONES.filter(z => z.id > 0).map(z => {
+        const li = document.createElement('li');
+        li.style.setProperty('--zc', z.color);
+        li.innerHTML = `<i></i><b>${z.tag}</b><span class="lg-name">${z.name}</span><span class="lg-range num">${z.label}</span><em class="lg-count num">0</em>`;
+        ul.appendChild(li);
+        return li.querySelector('.lg-count');
+      });
+    }
+
+    build() {
+      const users = this.session.users;
+      const grid = $('#grid');
+      grid.innerHTML = '';
+      this.tiles.clear();
+      // Nobody yet (real board before the first watch): show the invitation instead of an empty grid.
+      const none = users.length === 0;
+      $('#stage').classList.toggle('is-empty', none);
+      $('#empty').hidden = !none;
+      $('#boardEmpty').hidden = !none;
+      const box = grid.getBoundingClientRect();
+      const { cols, rows } = gridShape(Math.max(1, users.length), box.width && box.height ? box.width / box.height : 1.65);
+      grid.style.setProperty('--cols', cols);
+      grid.style.setProperty('--rows', rows);
+
+      for (const u of users) {
+        const el = document.createElement('article');
+        el.className = 'tile';
+        el.tabIndex = 0;
+        el.setAttribute('role', 'button');
+        el.innerHTML = `
+          <div class="content">
+            <div class="t-name"><span class="name"></span><span class="crown-slot"></span><small class="w-tag"></small><i class="w-dot" aria-hidden="true"></i></div>
+            <div class="t-body">
+              <div class="t-data">
+                <div class="bpm num"><b>--</b><small>BPM</small></div>
+                <div class="cal num">${FLAME}<b>0</b><small>cal</small></div>
+              </div>
+              <div class="t-ring">
+                <div class="ring-box">
+                  <svg class="ring" viewBox="0 0 100 100" aria-hidden="true">
+                    <circle class="track" cx="50" cy="50" r="42"/>
+                    <circle class="prog" cx="50" cy="50" r="42" stroke-dasharray="${RING_LEN.toFixed(1)}" stroke-dashoffset="${RING_LEN.toFixed(1)}"/>
+                  </svg>
+                  <div class="ring-c num"><b>0%</b><small>HRmax</small></div>
+                </div>
+                <span class="badge">Z0</span>
+              </div>
+            </div>
+          </div>`;
+        el.querySelector('.name').textContent = u.name;
+        el.addEventListener('click', () => this.openDetail(u.id));
+        el.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.openDetail(u.id); }
+        });
+        grid.appendChild(el);
+        this.tiles.set(u.id, {
+          el,
+          crown: el.querySelector('.crown-slot'),
+          tag: el.querySelector('.w-tag'),
+          bpm: el.querySelector('.bpm b'),
+          cal: el.querySelector('.cal b'),
+          pct: el.querySelector('.ring-c b'),
+          prog: el.querySelector('.prog'),
+          badge: el.querySelector('.badge')
+        });
+      }
+
+      const board = $('#board');
+      board.innerHTML = '';
+      this.rows.clear();
+      // Few trainees: rows keep the height of a half-full board instead of stretching.
+      board.style.setProperty('--n', Math.max(5, Math.min(BOARD_ROWS, users.length)));
+      for (const u of users) {
+        const li = document.createElement('li');
+        li.className = 'row';
+        li.innerHTML = `
+          <span class="r-rank num"></span>
+          <span class="r-crown"></span>
+          <span class="r-name"></span>
+          <span class="r-pts num"></span>`;
+        li.querySelector('.r-name').textContent = u.name;
+        board.appendChild(li);
+        this.rows.set(u.id, {
+          el: li,
+          rank: li.querySelector('.r-rank'),
+          crown: li.querySelector('.r-crown'),
+          pts: li.querySelector('.r-pts')
+        });
+      }
+    }
+
+    /* ---------- per-second update ---------- */
+    update() {
+      const s = this.session;
+      const now = performance.now();
+      $('#elapsed').textContent = fmtTime(s.elapsed);
+      $('#kcalTotal').textContent = fmtInt(s.totalKcal);
+
+      const ranking = s.ranking;
+      const counts = new Array(HR.ZONES.length).fill(0);
+      let hrSum = 0, hrN = 0;
+      const topPts = ranking.length ? ranking[0].points : 0;
+
+      ranking.forEach((u, i) => {
+        const stale = !u.live || now - u.lastSeen > STALE_MS;
+        const z = u.zone;
+        if (!stale) { counts[z.id]++; hrSum += u.hr; hrN++; }
+
+        const t = this.tiles.get(u.id);
+        // 'demo' (simulated), 'on' (watch connected), 'lost' (reconnecting), 'none' (no watch yet)
+        const ws = this.watchState ? this.watchState(u.id) : 'demo';
+        const pending = u.id === this.pendingId;
+        const quiet = pending ? 'בוחרים שעון…' : ws === 'none' ? 'אין שעון' : ws === 'lost' ? 'מתחבר מחדש' : 'אין אות';
+        t.el.classList.toggle('pending', pending);
+        t.el.style.setProperty('--zc', z.color);
+        t.el.classList.toggle('off', stale);
+        t.el.dataset.watch = ws;
+        t.tag.textContent = this.tagOf ? this.tagOf(u.id) : '';
+        t.el.title = stale ? quiet : z.name;
+        t.bpm.textContent = stale ? '--' : u.hr;
+        t.cal.textContent = fmtInt(u.kcal);
+        t.pct.textContent = stale ? '--' : Math.round(u.pct) + '%';
+        const frac = stale ? 0 : Math.max(0, Math.min(1, u.pct / 100));
+        t.el.style.setProperty('--lvl', (frac * 100).toFixed(1));
+        t.prog.style.strokeDashoffset = (RING_LEN * (1 - frac)).toFixed(1);
+        t.badge.textContent = stale ? quiet : (z.tag || 'מנוחה');
+        t.crown.innerHTML = i < 3 ? crown(MEDAL[i]) : '';
+
+        const r = this.rows.get(u.id);
+        const visible = i < BOARD_ROWS;
+        r.el.hidden = !visible;
+        r.el.style.setProperty('--i', i);
+        r.el.style.setProperty('--zc', z.color);
+        r.el.dataset.rank = i + 1;
+        r.el.style.setProperty('--share', topPts > 0 ? (u.points / topPts * 100).toFixed(1) : '0');
+        r.rank.textContent = (i + 1) + '.';
+        r.crown.innerHTML = i < 3 ? crown(MEDAL[i]) : '';
+        r.pts.textContent = Math.floor(u.points);
+      });
+
+      $('#avgHr').textContent = hrN ? Math.round(hrSum / hrN) : '--';
+      this.legendCounts.forEach((el, i) => { el.textContent = counts[i + 1]; });
+      if (this.openId) this.renderDetail();
+    }
+
+    /* ---------- detail dialog ---------- */
+    openDetail(id) {
+      this.openId = id;
+      $('#detail').showModal();
+      this.renderDetail();
+    }
+
+    renderDetail() {
+      const u = this.session.byId(this.openId);
+      if (!u) return;
+      $('#dName').textContent = u.name;
+      $('#dSub').textContent = `גיל ${u.ageAtStart} בתחילת האימון, דופק מקסימלי ${u.maxHr}`;
+      const ws = this.watchState ? this.watchState(u.id) : 'demo';
+      $('#dWatch').textContent = ws === 'none' ? 'חיבור שעון' : 'ניתוק השעון';
+      $('#dWatch').dataset.act = ws === 'none' ? 'connect' : 'disconnect';
+      const stats = [
+        ['דופק עכשיו', u.hr || '--', u.zone.color],
+        ['אחוז מהמקסימום', Math.round(u.pct) + '%', u.zone.color],
+        ['אזור', u.zone.tag || 'מנוחה', u.zone.color],
+        ['דופק ממוצע', this.session.avgOf(u), null],
+        ['קלוריות', fmtInt(u.kcal), null],
+        ['נקודות מאמץ', Math.floor(u.points), null]
+      ];
+      $('#dStats').innerHTML = stats.map(([k, v, c]) =>
+        `<div class="stat"><span class="stat-v num" ${c ? `style="color:${c}"` : ''}>${v}</span><span class="stat-k">${k}</span></div>`
+      ).join('');
+
+      HR.drawSeries($('#dChart'), u.history, { window: 600, maxHr: u.maxHr, lineWidth: 2.4, bands: true, dot: true });
+
+      const total = Math.max(1, u.zoneSecs.reduce((a, b) => a + b, 0));
+      $('#dZones').innerHTML = HR.ZONES.map(z => {
+        const secs = u.zoneSecs[z.id];
+        return `<div class="dz" style="--zc:${z.color}">
+          <span class="dz-name">${z.tag ? z.tag + ' ' : ''}${z.name}</span>
+          <span class="dz-track"><span class="dz-bar" style="width:${(secs / total * 100).toFixed(1)}%"></span></span>
+          <span class="dz-time num">${fmtTime(secs)}</span>
+        </div>`;
+      }).join('');
+    }
+
+    /* ---------- summary screen ---------- */
+    showSummary() {
+      const s = this.session;
+      const ranking = s.ranking;
+      document.body.dataset.view = 'summary';
+      $('#live').hidden = true;
+      $('#summary').hidden = false;
+
+      const room = this.roomName ? this.roomName() : '';
+      $('#sumMeta').innerHTML =
+        (room ? `<span>חדר <b>${esc(room)}</b></span>` : '') +
+        `<span>משך האימון <b class="num">${fmtTime(s.elapsed)}</b></span>` +
+        `<span><b class="num">${ranking.length}</b> מתאמנים</span>` +
+        `<span><b class="num">${fmtInt(s.totalKcal)}</b> קלוריות</span>`;
+
+      // Podium: 2nd, 1st, 3rd (as in the design)
+      const order = [1, 0, 2].filter(i => ranking[i]);
+      $('#podium').innerHTML = order.map(i => {
+        const u = ranking[i];
+        return `<div class="pod p${i + 1}" style="--c:${MEDAL[i]}">
+          <div class="avatar"><span>${esc(initials(u.name))}</span></div>
+          <div class="pod-card"><b>${esc(u.name)}</b><span><span class="num">${Math.floor(u.points)}</span> נקודות</span></div>
+          <div class="pod-step"><span class="num">${i + 1}</span></div>
+        </div>`;
+      }).join('');
+
+      const tbody = $('#sumTable tbody');
+      $('#sumTable').style.setProperty('--rows', ranking.length);
+      $('#sumTable').classList.toggle('fill', ranking.length >= 8);
+      tbody.innerHTML = ranking.map((u, i) => `
+        <tr>
+          <td class="c-rank num">${i + 1}</td>
+          <td class="c-name"><bdi>${esc(u.name)}</bdi></td>
+          <td class="z5 num">${fmtTime(u.zoneSecs[5])}</td>
+          <td class="z4 num">${fmtTime(u.zoneSecs[4])}</td>
+          <td class="z3 num">${fmtTime(u.zoneSecs[3])}</td>
+          <td class="z2 num">${fmtTime(u.zoneSecs[2])}</td>
+          <td class="z1 num">${fmtTime(u.zoneSecs[1])}</td>
+          <td class="num">${s.avgOf(u)}</td>
+          <td class="num">${fmtInt(u.kcal)}</td>
+        </tr>`).join('');
+    }
+
+    showLive() {
+      document.body.dataset.view = 'live';
+      $('#summary').hidden = true;
+      $('#live').hidden = false;
+      this.update();
+    }
+
+    /* ---------- roster (settings dialog) ---------- */
+    fillRoster(roster) {
+      const tbody = $('#rosterTable tbody');
+      tbody.innerHTML = '';
+      for (const p of roster) {
+        const tr = document.createElement('tr');
+        tr.dataset.id = p.id;
+        tr.innerHTML = `
+          <td><input type="checkbox" class="r-present" aria-label="משתתפת" ${p.present ? 'checked' : ''}></td>
+          <td><input type="text" class="r-name-in" dir="auto" maxlength="24"></td>
+          <td><input type="number" class="r-age" min="14" max="90" inputmode="numeric"></td>
+          <td><input type="number" class="r-weight" min="35" max="160" inputmode="numeric"></td>
+          <td class="r-max num"></td>`;
+        tr.querySelector('.r-name-in').value = p.name;
+        tr.querySelector('.r-age').value = p.age;
+        tr.querySelector('.r-weight').value = p.weight;
+        const upd = () => {
+          const age = parseInt(tr.querySelector('.r-age').value, 10);
+          tr.querySelector('.r-max').textContent = age > 0 ? HR.maxHrForAge(age) : '--';
+        };
+        tr.querySelector('.r-age').addEventListener('input', upd);
+        upd();
+        tbody.appendChild(tr);
+      }
+    }
+
+    readRoster(base) {
+      const clamp = (v, lo, hi, d) => { v = parseInt(v, 10); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+      return [...document.querySelectorAll('#rosterTable tbody tr')].map(tr => {
+        const p = base.find(x => x.id === tr.dataset.id) || {};
+        return {
+          ...p,
+          id: tr.dataset.id,
+          present: tr.querySelector('.r-present').checked,
+          name: tr.querySelector('.r-name-in').value.trim() || p.name,
+          age: clamp(tr.querySelector('.r-age').value, 14, 90, p.age || 30),
+          weight: clamp(tr.querySelector('.r-weight').value, 35, 160, p.weight || 65)
+        };
+      });
+    }
+
+    /* ---------- people & watches (settings dialog, real board) ---------- */
+    /** @param {Array} people  @param {(id:string)=>{name:string,state:string}|null} watchOf */
+    fillPeople(people, watchOf, studio) {
+      const tbody = $('#peopleTable tbody');
+      tbody.innerHTML = '';
+      $('#peopleEmpty').hidden = people.length > 0;
+      for (const p of people) {
+        const w = watchOf(p.id);
+        const tr = document.createElement('tr');
+        tr.dataset.id = p.id;
+        tr.innerHTML = `
+          <td><input type="text" class="r-name-in" dir="auto" maxlength="24" aria-label="שם"></td>
+          <td><input type="number" class="r-age" min="10" max="95" inputmode="numeric" aria-label="גיל"></td>
+          <td><input type="number" class="r-weight" min="30" max="200" inputmode="numeric" aria-label="משקל"></td>
+          <td><select class="r-sex" aria-label="מין"><option value="f">נקבה</option><option value="m">זכר</option></select></td>
+          <td class="r-max num"></td>
+          <td class="r-watch"><span class="w-state"></span><button type="button" class="mini-btn w-btn"></button></td>
+          <td><button type="button" class="mini-btn danger w-del" aria-label="הסרת המתאמן" title="הסרת המתאמן">✕</button></td>`;
+        tr.querySelector('.r-name-in').value = p.name;
+        tr.querySelector('.r-age').value = p.age;
+        tr.querySelector('.r-weight').value = p.weight;
+        tr.querySelector('.r-sex').value = p.sex === 'm' ? 'm' : 'f';
+        const st = tr.querySelector('.w-state'), btn = tr.querySelector('.w-btn');
+        st.textContent = w ? (w.state === 'lost' ? w.name + ' · מתחבר מחדש' : w.name)
+          : studio ? 'אין צמיד' : (p.deviceName ? p.deviceName + ' · לא מחובר' : 'אין שעון');
+        st.dataset.state = w ? w.state : 'none';
+        btn.textContent = w ? 'ניתוק' : 'חיבור';
+        btn.addEventListener('click', () => this.onPeople && this.onPeople(w ? 'unwatch' : 'watch', p.id));
+        tr.querySelector('.w-del').addEventListener('click', () => this.onPeople && this.onPeople('remove', p.id));
+        const upd = () => {
+          const age = parseInt(tr.querySelector('.r-age').value, 10);
+          tr.querySelector('.r-max').textContent = age > 0 ? HR.maxHrForAge(age) : '--';
+        };
+        tr.querySelector('.r-age').addEventListener('input', upd);
+        upd();
+        tbody.appendChild(tr);
+      }
+    }
+
+    readPeople(base) {
+      const clamp = (v, lo, hi, d) => { v = parseInt(v, 10); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+      return [...document.querySelectorAll('#peopleTable tbody tr')].map(tr => {
+        const p = base.find(x => x.id === tr.dataset.id) || {};
+        return {
+          ...p,
+          id: tr.dataset.id,
+          name: tr.querySelector('.r-name-in').value.trim() || p.name || 'מתאמן',
+          age: clamp(tr.querySelector('.r-age').value, 10, 95, p.age || 30),
+          weight: clamp(tr.querySelector('.r-weight').value, 30, 200, p.weight || 70),
+          sex: tr.querySelector('.r-sex').value === 'm' ? 'm' : 'f'
+        };
+      });
+    }
+
+    /* ---------- dialogs & controls ---------- */
+    bindDialogs() {
+      const detail = $('#detail');
+      detail.addEventListener('close', () => { this.openId = null; });
+      detail.addEventListener('click', e => { if (e.target === detail) detail.close(); });
+      $('#dWatch').addEventListener('click', e => {
+        const id = this.openId, act = e.currentTarget.dataset.act;
+        detail.close();
+        if (this.onPeople && id) this.onPeople(act === 'connect' ? 'watch' : 'unwatch', id);
+      });
+      $('#dHistory').addEventListener('click', () => {
+        const id = this.openId;
+        detail.close();
+        if (HR.History && id) HR.History.open(id);
+      });
+      const help = $('#help');
+      help.addEventListener('click', e => { if (e.target === help) help.close(); });
+
+      const settings = $('#settings');
+      settings.addEventListener('click', e => { if (e.target === settings) settings.close(); });
+      $('#btnSettings').addEventListener('click', () => settings.showModal());
+      $('#btnFull').addEventListener('click', toggleFull);
+
+      document.addEventListener('keydown', e => {
+        if (e.target.closest && e.target.closest('input,select,textarea')) return;
+        if (e.key === 'f' || e.key === 'F' || e.key === 'כ') toggleFull();
+        if (e.key === 's' || e.key === 'S' || e.key === 'ד') {
+          settings.open ? settings.close() : settings.showModal();
+        }
+      });
+
+      let idle;
+      const wake = () => {
+        document.body.classList.remove('idle');
+        clearTimeout(idle);
+        idle = setTimeout(() => document.body.classList.add('idle'), 4000);
+      };
+      ['mousemove', 'keydown', 'pointerdown'].forEach(ev => document.addEventListener(ev, wake));
+      wake();
+    }
+  };
+
+  function toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+  }
+})(window.HR);
+  </script>
+  <script>
+window.HR_NO_API = true;
+/* Server storage and the trainee logbook.
+   HR.Api talks to server/server.js. HR.History is the dialog that lays one trainee's workouts side by side. */
+(function (HR) {
+  const $ = s => document.querySelector(s);
+
+  /* ---------- api ---------- */
+  const token = () => { try { return localStorage.getItem('hr.token') || ''; } catch (e) { return ''; } };
+
+  async function call(method, url, body) {
+    const headers = { Accept: 'application/json' };
+    if (body) headers['Content-Type'] = 'application/json';
+    if (token()) headers.Authorization = 'Bearer ' + token();
+    const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+    if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+    return r.json();
+  }
+
+  // Relative URLs, so the board works from a sub-folder (a copy of the site under /fitness/) and never
+  // talks to another application's /api at the root of the domain.
+  HR.Api = {
+    available: null,       // null until checked; false on a static copy of the site, which has no server behind it
+    saveSession: payload => call('POST', 'api/sessions', payload),
+    removeSession: id => call('DELETE', 'api/sessions/' + encodeURIComponent(id)),
+    athletes: () => call('GET', 'api/athletes'),
+    history: id => call('GET', 'api/athletes/' + encodeURIComponent(id) + '/history'),
+    removeAthlete: id => call('DELETE', 'api/athletes/' + encodeURIComponent(id))
+  };
+
+  /* Is there a studio server behind this page? Without one (a static copy of the site) workouts are not
+     saved and the logbook is hidden, instead of failing every minute. */
+  // A copy published inside another site sets window.HR_NO_API before this file: nothing to ask there.
+  (async () => {
+    if (window.HR_NO_API) HR.Api.available = false;
+    else {
+      try { const j = await call('GET', 'api/health'); HR.Api.available = !!(j && j.ok === true); }
+      catch (e) { HR.Api.available = e && e.status === 401; }     // 401 = a server that wants a token: it exists
+    }
+    document.body.dataset.api = HR.Api.available ? 'on' : 'off';
+  })();
+
+  /* ---------- logbook ---------- */
+  const fmtTime = s => { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const fmtDate = ms => new Date(ms).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' });
+  const fmtClock = ms => new Date(ms).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+  const hardSecs = s => s.zoneSecs[3] + s.zoneSecs[4] + s.zoneSecs[5];
+
+  const METRICS = {
+    points: { label: 'נקודות מאמץ', get: s => Math.floor(s.points), fmt: v => String(Math.round(v)) },
+    avgHr:  { label: 'דופק ממוצע', get: s => s.avgHr, fmt: v => String(Math.round(v)) },
+    kcal:   { label: 'קלוריות', get: s => Math.round(s.kcal), fmt: v => String(Math.round(v)) },
+    hard:   { label: 'הזמן באזורים 3–5', get: hardSecs, fmt: fmtTime }
+  };
+
+  let current = null;   // { athlete, sessions } newest first
+  let metric = 'points';
+  let roomFilter = '*';  // '*' = every room, otherwise the room name ('' = workouts without a room)
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function setMsg(text) {
+    const m = $('#hiMsg');
+    m.textContent = text || '';
+    m.hidden = !text;
+  }
+
+  async function open(athleteId) {
+    const dlg = $('#history');
+    setMsg('טוען…');
+    $('#hiBody').hidden = true;
+    if (!dlg.open) dlg.showModal();
+    let list;
+    try {
+      list = await HR.Api.athletes();
+    } catch (e) {
+      setMsg(e.status === 401 ? 'השרת דורש מפתח גישה, והוא לא הוגדר בדפדפן הזה.' : 'אין חיבור לשרת, ולכן אי אפשר להציג את היומן. מפעילים את השרת עם start_server.bat.');
+      return;
+    }
+    const known = list.filter(a => a.sessions > 0);
+    const sel = $('#hiWho');
+    sel.innerHTML = '';
+    for (const a of known) { const o = el('option', '', a.name); o.value = a.id; sel.appendChild(o); }
+    if (!known.length) { setMsg('עדיין לא נשמר אף אימון. האימון הראשון נשמר מעצמו, בזמן האימון ובסיומו.'); return; }
+    const want = athleteId && known.some(a => a.id === athleteId) ? athleteId : known[0].id;
+    sel.value = want;
+    setMsg(athleteId && want !== athleteId ? 'למתאמן הזה אין עדיין אימונים שמורים.' : '');
+    await show(want);
+  }
+
+  async function show(id) {
+    try { current = await HR.Api.history(id); }
+    catch (e) { setMsg('לא הצלחתי לטעון את היומן.'); return; }
+    roomFilter = '*';
+    $('#hiBody').hidden = false;
+    render();
+  }
+
+  /** One plain sentence instead of a wall of numbers. */
+  function leadText(m, vals) {
+    const n = vals.length;
+    if (n === 1) return 'אימון אחד שמור. בפעם הבאה אפשר יהיה להשוות אליו.';
+    const last = vals[n - 1], prev = vals[n - 2];
+    const avg = vals.reduce((a, b) => a + b, 0) / n;
+    let change;
+    if (prev === 0 || m.fmt(last) === m.fmt(prev)) change = m.fmt(last) === m.fmt(prev) ? 'בדיוק כמו באימון שלפניו' : 'באימון שלפניו לא נמדד כלום';
+    else {
+      const pc = Math.round(Math.abs(last - prev) / prev * 100);
+      change = pc === 0 ? 'כמעט בדיוק כמו באימון שלפניו' : (last > prev ? pc + '% יותר' : pc + '% פחות') + ' מהאימון שלפניו';
+    }
+    return `${m.label} באימון האחרון: ${m.fmt(last)}, ${change}. ממוצע ב-${n} אימונים: ${m.fmt(avg)}. הכי גבוה עד היום: ${m.fmt(Math.max(...vals))}.`;
+  }
+
+  function render() {
+    const { athlete } = current;
+    if (!athlete || !current.sessions.length) { $('#hiBody').hidden = true; return; }
+
+    // Compare like with like: a spinning class and a pilates class are not measured against each other.
+    const roomsSeen = [...new Set(current.sessions.map(s => s.room || ''))];
+    const rsel = $('#hiRoom');
+    rsel.hidden = roomsSeen.length < 2;
+    rsel.innerHTML = '';
+    const opt = (v, t) => { const o = el('option', '', t); o.value = v; rsel.appendChild(o); };
+    opt('*', 'כל החדרים');
+    for (const r of roomsSeen) opt(r, r || 'ללא חדר');
+    if (roomFilter !== '*' && !roomsSeen.includes(roomFilter)) roomFilter = '*';
+    rsel.value = roomFilter;
+    const sessions = roomFilter === '*' ? current.sessions : current.sessions.filter(s => (s.room || '') === roomFilter);
+    const m = METRICS[metric];
+    const chrono = [...sessions].reverse();            // oldest first
+    const vals = chrono.map(m.get);
+
+    $('#hiSub').textContent = `גיל ${athlete.age}, ${sessions.length === 1 ? 'אימון אחד' : sessions.length + ' אימונים'}`;
+    $('#hiLead').textContent = leadText(m, vals);
+    for (const b of document.querySelectorAll('#hiTabs button')) b.setAttribute('aria-pressed', String(b.dataset.m === metric));
+    drawTrend(chrono, vals, m);
+
+    const tbody = $('#hiTable tbody');
+    tbody.innerHTML = '';
+    sessions.forEach((s, i) => {
+      const older = sessions[i + 1];
+      const tr = el('tr');
+      const date = el('td'); date.append(el('span', 'num', fmtDate(s.startedAt)), el('span', 'hi-clock num', fmtClock(s.startedAt)));
+
+      const zones = el('td'); zones.append(zoneBar(s));
+
+      const vs = el('td', 'num');
+      const a = Math.floor(s.points), b = older ? Math.floor(older.points) : 0;
+      if (older && b > 0) {
+        const pc = Math.round((a - b) / b * 100);
+        vs.textContent = pc === 0 ? '=' : (pc > 0 ? '+' : '−') + Math.abs(pc) + '%';
+      } else vs.textContent = '·';
+
+      tr.append(date,
+        el('td', '', s.room || '·'),
+        el('td', 'num', fmtTime(s.durationS)),
+        el('td', 'num hi-key', String(a)),
+        el('td', 'num', String(s.avgHr)),
+        el('td', 'num', String(s.peakHr)),
+        el('td', 'num', String(Math.round(s.kcal))),
+        zones, vs);
+      tbody.appendChild(tr);
+    });
+  }
+
+  /** Time in each zone, as the width of one thin bar. */
+  function zoneBar(s) {
+    const total = s.zoneSecs.slice(1).reduce((a, b) => a + b, 0);
+    const bar = el('span', 'hi-zones');
+    bar.title = HR.ZONES.slice(1).map(z => `${z.tag} ${fmtTime(s.zoneSecs[z.id])}`).join('  ·  ');
+    if (total <= 0) return bar;
+    for (const z of HR.ZONES.slice(1)) {
+      if (s.zoneSecs[z.id] <= 0) continue;
+      const seg = el('i');
+      seg.style.flexGrow = s.zoneSecs[z.id];
+      seg.style.background = z.color;
+      bar.appendChild(seg);
+    }
+    return bar;
+  }
+
+  /** One metric across workouts: a bare line with the values written next to the points.
+      Time runs right to left, like the live chart. */
+  function drawTrend(chrono, vals, m) {
+    const W = 680, H = 190, left = 76, right = 76, top = 26, bottom = 28;
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    const flat = hi === lo;
+    const n = vals.length;
+    const x = i => (n === 1 ? W / 2 : W - right - (i / (n - 1)) * (W - left - right));
+    const y = v => (flat ? (top + H - bottom) / 2 : H - bottom - ((v - lo) / (hi - lo)) * (H - top - bottom));
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', m.label + ' לאורך האימונים');
+    const add = (tag, attrs, text) => {
+      const e = document.createElementNS(NS, tag);
+      for (const k in attrs) e.setAttribute(k, attrs[k]);
+      if (text != null) e.textContent = text;
+      svg.appendChild(e); return e;
+    };
+    // two ruled lines: the lowest and the highest value
+    const rules = flat ? [lo] : [lo, hi];
+    for (const v of rules) {
+      add('line', { x1: left - 14, x2: W - right + 14, y1: y(v), y2: y(v), stroke: 'rgb(150 160 230 / .2)', 'stroke-dasharray': '2 5' });
+      add('text', { x: left - 24, y: y(v) + 4, 'text-anchor': 'end', fill: 'var(--ink-dim)', 'font-size': 13 }, m.fmt(v));
+    }
+    if (n > 1) add('polyline', { points: vals.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' '), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+    vals.forEach((v, i) => {
+      const latest = i === n - 1;
+      add('circle', { cx: x(i), cy: y(v), r: latest ? 5.5 : 3.5, fill: latest ? 'var(--ink)' : 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 2 });
+      if (n <= 8 || latest) add('text', { x: x(i), y: y(v) - 12, 'text-anchor': 'middle', fill: 'var(--ink)', 'font-size': latest ? 16 : 13, 'font-weight': latest ? 800 : 600 }, m.fmt(v));
+    });
+    add('text', { x: x(0), y: H - 6, 'text-anchor': 'middle', fill: 'var(--ink-dim)', 'font-size': 12 }, fmtDate(chrono[0].startedAt));
+    if (n > 1) add('text', { x: x(n - 1), y: H - 6, 'text-anchor': 'middle', fill: 'var(--ink-dim)', 'font-size': 12 }, fmtDate(chrono[n - 1].startedAt));
+    const host = $('#hiChart');
+    host.innerHTML = '';
+    host.appendChild(svg);
+  }
+
+  /* ---------- wiring ---------- */
+  $('#hiWho').addEventListener('change', e => show(e.target.value));
+  $('#hiRoom').addEventListener('change', e => { roomFilter = e.target.value; if (current) render(); });
+  $('#hiTabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) return;
+    metric = b.dataset.m;
+    if (current) render();
+  });
+  $('#hiDelete').addEventListener('click', async () => {
+    if (!current || !current.athlete) return;
+    const a = current.athlete;
+    if (!confirm('למחוק את כל ההיסטוריה של ' + a.name + '? אי אפשר לשחזר.')) return;
+    try { await HR.Api.removeAthlete(a.id); } catch (e) { setMsg('המחיקה נכשלה.'); return; }
+    open();
+  });
+  const dlg = $('#history');
+  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  $('#btnHistory').addEventListener('click', () => open());
+
+  HR.History = { open };
+})(window.HR);
+  </script>
+  <script>
+(function (HR) {
+  const params = new URLSearchParams(location.search);
+  const STORE = 'hr.board.v2', OLD_STORE = 'hr.board.v1';
+
+  const store = {
+    load() {
+      try { return JSON.parse(localStorage.getItem(STORE)) || JSON.parse(localStorage.getItem(OLD_STORE)) || {}; }
+      catch (e) { return {}; }
+    },
+    save(obj) { try { localStorage.setItem(STORE, JSON.stringify(obj)); } catch (e) { /* storage unavailable */ } }
+  };
+
+  const saved = store.load();
+  // Demo roster: saved profile edits (name / age / weight / present) merged onto the defaults.
+  let roster = HR.ROSTER.map(p => ({ ...p, ...((saved.roster || []).find(s => s.id === p.id) || {}) }));
+  const nParam = parseInt(params.get('n'), 10);
+  if (nParam) roster.forEach((p, i) => { p.present = i < nParam; });
+
+  // Real board: the people of this studio and the watch each one wore last time.
+  let people = Array.isArray(saved.people) ? saved.people.map(p => ({ ...p })) : [];
+
+  let speed = parseInt(params.get('speed'), 10) || saved.speed || 1;
+  let layout = saved.layout || 'ref';
+  // 'personal' = every trainee has a watch of their own, remembered for the next workout.
+  // 'studio'   = the studio owns numbered bracelets, and who wears which one is chosen for each workout.
+  let equip = saved.equip === 'studio' ? 'studio' : 'personal';
+  /** Studio bracelets by Bluetooth device id: { id, label, deviceName }. The label sticks to the id. */
+  // Rooms of the studio. Every workout belongs to one room, chosen before it starts.
+  const DEFAULT_ROOMS = [['aerobic', 'אירובי'], ['pilates', 'פילאטיס'], ['spinning', 'ספינינג'], ['crossfit', 'קרוספיט']];
+  let rooms = Array.isArray(saved.rooms) && saved.rooms.length
+    ? saved.rooms.filter(r => r && r.id && r.name).map(r => ({ id: String(r.id), name: String(r.name) }))
+    : DEFAULT_ROOMS.map(([id, name]) => ({ id, name }));
+  if (!rooms.length) rooms = DEFAULT_ROOMS.map(([id, name]) => ({ id, name }));
+  let roomId = rooms.some(r => r.id === saved.roomId) ? saved.roomId : null;
+  const roomName = () => (rooms.find(r => r.id === roomId) || {}).name || '';
+  let bracelets = Array.isArray(saved.bracelets) ? saved.bracelets.filter(b => b && b.id).map(b => ({ ...b })) : [];
+  // 'live' = real watches only. 'demo' = the simulated class, kept as a showcase.
+  const devDemo = params.get('n') || params.get('speed') || params.get('summary');
+  let mode = params.get('mode') || (devDemo ? 'demo' : saved.mode) || 'live';
+  if (mode !== 'demo') mode = 'live';
+
+  const session = new HR.Session();
+  const ui = new HR.UI(session);
+  const demo = new HR.DemoSource(session, () => ui.update());
+  demo.speed = speed;
+
+  const $ = s => document.querySelector(s);
+  const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+
+  /** Connected watches by device id: { id, src, userId, name, state: 'on' | 'lost' }. */
+  const watches = new Map();
+  const watchOf = userId => { for (const w of watches.values()) if (w.userId === userId) return w; return null; };
+  ui.watchState = id => (mode === 'demo' ? 'demo' : (watchOf(id) || { state: 'none' }).state);
+
+  function persist() { store.save({ roster, people, speed, layout, mode, equip, bracelets, rooms, roomId }); }
+
+  /* ---------- rooms: which room is this workout in ---------- */
+  ui.roomName = () => (mode === 'live' ? roomName() : '');
+  function renderRoomChip() {
+    const chip = $('#roomChip');
+    chip.dataset.empty = roomName() ? '' : '1';
+    $('#roomChipText').textContent = roomName() || 'בחירת חדר';
+    chip.querySelector('small').hidden = !roomName();
+  }
+  function pickRoom(id) {
+    roomId = id;
+    if (sessionKey) unsaved = true;                    // the saved copy gets the new room too
+    persist(); renderRoomChip();
+    $('#rooms').close('ok');
+  }
+  function openRooms() {
+    if (mode !== 'live') return;
+    const box = $('#rmList');
+    box.innerHTML = '';
+    for (const r of rooms) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'rm-btn'; b.textContent = r.name;
+      b.setAttribute('aria-pressed', String(r.id === roomId));
+      b.addEventListener('click', () => pickRoom(r.id));
+      box.appendChild(b);
+    }
+    if (!$('#rooms').open) $('#rooms').showModal();
+  }
+  $('#roomChip').addEventListener('click', openRooms);
+  $('#rooms').addEventListener('click', e => { if (e.target === $('#rooms')) $('#rooms').close(); });
+
+  function fillRooms() {
+    const box = $('#roomsEditor');
+    box.innerHTML = '';
+    for (const r of rooms) {
+      const row = document.createElement('div');
+      row.className = 'rm-edit'; row.dataset.id = r.id;
+      row.innerHTML = '<input type="text" maxlength="24" dir="auto" autocomplete="off" aria-label="שם החדר"><button type="button" class="mini-btn danger" aria-label="הסרת החדר" title="הסרת החדר">✕</button>';
+      row.querySelector('input').value = r.name;
+      row.querySelector('button').addEventListener('click', () => {
+        captureRooms();
+        if (rooms.length <= 1) { flash('חייב להישאר לפחות חדר אחד', 'error', 4000); return; }
+        rooms = rooms.filter(x => x.id !== r.id);
+        if (roomId === r.id) roomId = null;
+        persist(); fillRooms(); renderRoomChip();
+      });
+      box.appendChild(row);
+    }
+  }
+  /** Take the names as typed in the settings table. */
+  function captureRooms() {
+    rooms = rooms.map(r => {
+      const inp = document.querySelector('#roomsEditor .rm-edit[data-id="' + r.id + '"] input');
+      return { id: r.id, name: (inp && inp.value.trim()) || r.name };
+    });
+    persist(); renderRoomChip();
+  }
+  $('#roomsEditor').addEventListener('input', captureRooms);   // names are kept as they are typed
+  $('#btnAddRoom').addEventListener('click', () => {
+    captureRooms();
+    rooms.push({ id: 'r' + Date.now().toString(36), name: 'חדר חדש' });
+    persist(); fillRooms();
+    const inputs = document.querySelectorAll('#roomsEditor input');
+    const last = inputs[inputs.length - 1];
+    if (last) { last.focus(); last.select(); }
+  });
+  function applyLayout() { document.body.dataset.layout = layout; }
+
+  /* ---------- studio bracelets: a fixed number for each device ---------- */
+  const studio = () => equip === 'studio';
+  const braceletOf = id => bracelets.find(b => b.id === id) || null;
+  const labelOf = id => (braceletOf(id) || {}).label || '';
+  /** A bare number is written as "שעון 7"; a name the staff typed is shown as it is. */
+  const showLabel = l => (/^\d+$/.test(l) ? 'שעון ' + l : l);
+  function ensureBracelet(id, deviceName) {
+    let b = braceletOf(id);
+    if (!b) {
+      const top = bracelets.reduce((m, x) => Math.max(m, parseInt((String(x.label).match(/(\d+)\s*$/) || [])[1], 10) || 0), 0);
+      b = { id, label: String(top + 1), deviceName };
+      bracelets.push(b);
+      persist();
+    } else if (b.deviceName !== deviceName) { b.deviceName = deviceName; persist(); }
+    return b;
+  }
+  // On a tile: the bracelet number (studio) or the name of the watch (personal), to tell watches apart.
+  // Watches that came through the bridge always carry their number; others carry their own name in personal mode.
+  ui.tagOf = userId => {
+    const w = mode === 'live' ? watchOf(userId) : null;
+    if (!w) return '';
+    const number = studio() || w.id.startsWith('bridge:') ? labelOf(w.id) : '';
+    return number ? showLabel(number) : w.name;
+  };
+
+  function applyEquip() {
+    document.body.dataset.equip = equip;
+    $('#equipIn').value = equip;
+    $('#equipHint').textContent = studio()
+      ? 'הצמידים שייכים לסטודיו ומקבלים מספר קבוע. בתחילת כל אימון בוחרים מי עונד איזה צמיד, וההיסטוריה נשמרת למתאמן ולא לצמיד.'
+      : 'כל מתאמן מחובר לשעון שלו. שעון שחובר פעם אחת משויך שוב לאותו מתאמן בחיבור הבא.';
+    $('#thWatch').textContent = studio() ? 'צמיד' : 'שעון';
+    $('#btnBracelets').hidden = !(studio() || isLocal);   // assigning watches needs the bridge (this computer) or studio bracelets
+    $('#emptyStep3').textContent = studio() ? 'בוחרים מי עונד את הצמיד' : 'משייכים את השעון למתאמן';
+    restChip();
+  }
+
+  /* ---------- status chip ---------- */
+  const chip = $('#watchChip'), chipText = $('#chipText'), chipAct = $('#chipAct');
+  let chipTimer = null, chipRun = null;
+  function restChip() {
+    const n = watches.size;
+    chip.hidden = mode !== 'live' || n === 0;
+    chip.dataset.state = '';
+    const unit = studio() ? ['צמיד אחד מחובר', ' צמידים מחוברים'] : ['שעון אחד מחובר', ' שעונים מחוברים'];
+    chipText.textContent = n === 1 ? unit[0] : n + unit[1];
+    chipAct.hidden = true; chipRun = null;
+    renderReconnect();
+  }
+  /** A short message next to the buttons. ms = 0 keeps it until the next message. */
+  function flash(text, state, ms = 6000, action) {
+    clearTimeout(chipTimer);
+    chip.hidden = false;
+    chip.dataset.state = state || '';
+    chipText.textContent = text;
+    chipAct.hidden = !action;
+    chipRun = action ? action.run : null;
+    if (action) chipAct.textContent = action.label;
+    if (ms) chipTimer = setTimeout(restChip, ms);
+  }
+  chipAct.addEventListener('click', () => { const run = chipRun; restChip(); if (run) run(); });
+
+  /* ---------- workouts ---------- */
+  let liveTimer = null, liveRunning = false;
+
+  /* ---------- saving workouts to the server ----------
+     A workout is saved under one key, so saving again only updates it: once a minute while it runs,
+     when it ends, and before the board is reset or switched to the demo. If the server cannot be
+     reached the workout stays marked unsaved and the next save tries again. */
+  let sessionKey = null, sessionStart = 0, unsaved = false, saveChain = Promise.resolve(), warnedSave = false;
+  const newKey = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+  /** One value per 5 seconds (average), enough to redraw the workout later. */
+  function thin(h, step = 5) {
+    const out = [];
+    for (let i = 0; i < h.length; i += step) {
+      const part = h.slice(i, i + step);
+      out.push(Math.round(part.reduce((a, b) => a + b, 0) / part.length));
+    }
+    return out;
+  }
+
+  function buildPayload() {
+    const results = session.users.filter(u => u.n > 0).map(u => ({
+      id: u.id, name: u.name, age: u.ageAtStart, weight: u.weight, sex: u.sex, maxHr: u.maxHr,
+      avgHr: session.avgOf(u), peakHr: u.peak, kcal: u.kcal, points: u.points,
+      zoneSecs: u.zoneSecs.map(v => Math.round(v * 10) / 10), series: thin(u.history)
+    }));
+    return results.length ? { id: sessionKey, startedAt: sessionStart, durationS: Math.round(session.elapsed), room: roomName(), results } : null;
+  }
+
+  /** Resolves to 'saved', 'failed' or 'none' (nothing to save). */
+  function saveSession() {
+    if (mode !== 'live' || !sessionKey || !unsaved || HR.Api.available === false) return Promise.resolve('none');
+    const payload = buildPayload();
+    if (!payload) return Promise.resolve('none');
+    unsaved = false;                                   // a heartbeat that arrives meanwhile marks it again
+    saveChain = saveChain.then(async () => {
+      try { await HR.Api.saveSession(payload); warnedSave = false; return 'saved'; }
+      catch (e) { unsaved = true; return 'failed'; }
+    });
+    return saveChain;
+  }
+
+  function setSaveNote(text, state) {
+    const n = $('#sumSave');
+    n.textContent = text || '';
+    n.dataset.state = state || '';
+  }
+
+  setInterval(async () => {
+    if (mode !== 'live' || session.ended) return;
+    if (await saveSession() === 'failed' && !warnedSave) {
+      warnedSave = true;
+      flash('האימון לא נשמר בשרת. ננסה שוב בעוד דקה', 'error', 10000);
+    }
+  }, 60000);
+
+  /** Real board: the clock starts with the first heartbeat that arrives. */
+  function startLive(keepWearers) {
+    demo.stop();
+    clearInterval(liveTimer);
+    saveSession();                                     // keep the workout that is about to be replaced
+    sessionKey = null; unsaved = false;
+    // Studio bracelets stay connected but belong to nobody: who wears which one is chosen again.
+    if (studio() && !keepWearers) for (const w of watches.values()) w.userId = null;
+    session.setUsers(people.filter(p => watchOf(p.id)));   // the board shows whoever is connected now
+    liveRunning = false;
+    ui.build();
+    ui.showLive();
+    liveTimer = setInterval(() => {
+      if (liveRunning && !session.ended) session.elapsed += 1;
+      ui.update();
+    }, 1000);
+    if (studio() && !keepWearers && watches.size) openBracelets();
+  }
+
+  /** Throw the running workout away and start from zero: same trainees, same watches, nothing saved.
+      A copy that was already saved along the way is removed from the server too. */
+  async function resetSession() {
+    const warn = mode === 'live' && sessionKey
+      ? 'לאפס את האימון? הנתונים של האימון הנוכחי יימחקו ולא יישמרו ביומן.'
+      : 'לאפס את האימון ולהתחיל מאפס?';
+    if (!confirm(warn)) return;
+    if (mode === 'demo') { startDemo(); return; }
+    const key = sessionKey;
+    sessionKey = null; unsaved = false;                // nothing is left to save
+    await saveChain;                                   // a save already on its way finishes first
+    if (key && HR.Api.available !== false) {
+      try { await HR.Api.removeSession(key); }
+      catch (e) { flash('האימון אופס, אבל העותק שנשמר בשרת לא נמחק', 'error', 10000); }
+    }
+    setSaveNote('');
+    startLive(true);
+    flash('האימון אופס', '', 4000);
+  }
+  $('#btnReset').addEventListener('click', resetSession);
+
+  /** A clean start: the workout so far is kept in the logbook, every watch is disconnected and the
+      board is empty until watches are connected again. The trainee list itself stays. */
+  async function newWorkout(ask) {
+    if (mode === 'demo') { fillSettings(); $('#settings').showModal(); return; }
+    if (ask && !session.ended && sessionKey && !confirm('להתחיל אימון חדש? האימון הנוכחי יישמר ביומן והשעונים ינותקו.')) return;
+    const saved = await saveSession();                 // keep the workout that is about to be replaced
+    if (saved === 'failed' && !confirm('האימון הנוכחי לא נשמר בשרת. להמשיך בכל זאת? הנתונים שלו יאבדו.')) return;
+    for (const id of [...watches.keys()]) dropWatch(id);
+    setSaveNote('');
+    startLive();
+    refillPeople(); restChip();
+    flash('אימון חדש. מחברים שעונים כדי להתחיל', '', 5000);
+    openRooms();                                       // the room is chosen before every workout
+    pendingCheckin = true;                             // and then the waiting watches are put on their trainees
+  }
+  let pendingCheckin = false;
+  $('#rooms').addEventListener('close', () => {
+    const go = pendingCheckin; pendingCheckin = false;
+    if (go) openCheckin(null, true);                   // only when the bridge is running
+  });
+  $('#btnNewLive').addEventListener('click', () => newWorkout(true));
+
+  /** Demo: ages are read now, and max HR / zones are fixed from them. */
+  function startDemo() {
+    clearInterval(liveTimer); liveTimer = null;
+    demo.stop();
+    demo.skip.clear();
+    const present = roster.filter(p => p.present);
+    session.setUsers(present.length >= 1 ? present : roster.slice(0, 1));
+    demo.init();
+    demo.prime(1500);         // open mid-class so the screen is alive immediately
+    ui.build();
+    ui.showLive();
+    demo.start();
+  }
+
+  function startWorkout() { mode === 'demo' ? startDemo() : startLive(); }
+
+  function endWorkout() {
+    demo.stop();
+    session.ended = true;
+    ui.showSummary();
+    const noServer = HR.Api.available === false;       // a static copy of the site: nothing is saved anywhere
+    setSaveNote(mode === 'live' && unsaved && !noServer ? 'שומר בהיסטוריה…' : '', '');
+    saveSession().then(r => {
+      if (noServer) setSaveNote('');
+      else if (r === 'saved') setSaveNote('האימון נשמר בהיסטוריה', 'ok');
+      else if (r === 'failed') setSaveNote('האימון עוד לא נשמר: אין חיבור לשרת. ננסה שוב מעצמנו', 'error');
+      else if (mode === 'live' && sessionKey) setSaveNote('האימון נשמר בהיסטוריה', 'ok');
+    });
+  }
+
+  function setMode(m) {
+    if (mode === 'live') saveSession();                // leaving the real board: keep what was measured
+    mode = m === 'demo' ? 'demo' : 'live';
+    document.body.dataset.mode = mode;
+    $('#modeChip').hidden = mode !== 'demo';
+    $('#btnDemo').textContent = mode === 'demo' ? 'חזרה ללוח האמיתי' : 'הדגמה';
+    persist();
+    startWorkout();
+    clearTimeout(chipTimer); restChip();
+  }
+
+  /** Bring the running session in line with the people list without losing anyone's numbers. */
+  function syncLive() {
+    if (mode !== 'live') return;
+    // On the board: trainees with a connected watch, and anyone who already has numbers this workout.
+    for (const p of people) {
+      if (session.byId(p.id)) session.updateProfile(p.id, p);
+      else if (watchOf(p.id)) session.addUser(p);
+    }
+    for (const u of [...session.users]) {
+      if (!people.some(p => p.id === u.id) || (!watchOf(u.id) && !u.n)) session.removeUser(u.id);
+    }
+    ui.build();
+    ui.update();
+  }
+
+  /* ---------- watches ---------- */
+  function onBpm(devId, bpm, dt) {
+    const w = watches.get(devId);
+    if (!w || mode !== 'live' || session.ended) return;
+    w.state = 'on';
+    if (!w.userId) return;                              // a studio bracelet nobody wears yet
+    if (!liveRunning) { liveRunning = true; if (!sessionKey) { sessionKey = newKey(); sessionStart = Date.now(); } }
+    unsaved = true;
+    session.push(w.userId, bpm, dt);
+    ui.update();
+  }
+
+  function dropWatch(devId) {
+    const w = watches.get(devId);
+    if (!w) return;
+    watches.delete(devId);
+    try { w.src.disconnect(); } catch (e) { /* already gone */ }
+  }
+
+  const newPerson = (over = {}) => ({ id: 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), name: 'מתאמן ' + (people.length + 1), age: 30, weight: 70, sex: 'f', ...over });
+
+  /** The browser's id of the watch this trainee used last time, if it came through the browser (not the bridge). */
+  const rememberedId = p => (p && p.deviceId && !String(p.deviceId).startsWith('bridge:') ? p.deviceId : null);
+
+  /** Ask who wears the watch that was just connected. Resolves to a person, or null on cancel. */
+  function askAssign(deviceName, suggestedId, before) {
+    return new Promise(resolve => {
+      const dlg = $('#assign'), who = $('#asWho');
+      const free = people.filter(p => !watchOf(p.id) || p.id === suggestedId);
+      // before = the question comes first ("who is this for?"), then the browser's list of watches opens.
+      $('#asTitleA').hidden = !!before; $('#asTitleB').hidden = !before;
+      $('#asHint').hidden = !before;
+      $('#asOk').textContent = before ? 'המשך לבחירת השעון' : 'שמירה';
+      $('#asName').textContent = deviceName || '';
+      who.innerHTML = '';
+      for (const p of free) { const o = document.createElement('option'); o.value = p.id; o.textContent = p.name; who.appendChild(o); }
+      const o = document.createElement('option'); o.value = '__new'; o.textContent = 'מתאמן חדש (רושמים שם)'; who.appendChild(o);
+      // The trainee who wore this watch last time is offered first, but the name can always be changed.
+      who.value = free.some(p => p.id === suggestedId) ? suggestedId : '__new';
+      $('#asWhoWrap').hidden = free.length === 0;
+      $('#asPName').value = '';
+      $('#asPName').placeholder = 'מתאמן ' + (people.length + 1);
+      $('#asQuick').hidden = true; $('#asOk').className = 'primary';
+      askAssign.quick = false;
+      const showNew = () => {
+        $('#asNew').hidden = who.value !== '__new';
+        if (!before) return;
+        const p = people.find(x => x.id === who.value);
+        // A trainee whose watch was connected before can get it back with one press, without the browser's list.
+        const quick = $('#asQuick');
+        quick.hidden = !(p && rememberedId(p) && HR.BleSource.canReconnect);
+        if (!quick.hidden) quick.textContent = 'חיבור מהיר: ' + (p.deviceName || 'השעון הקודם');
+        $('#asOk').className = quick.hidden ? 'primary' : 'ghost';
+        $('#asHint').textContent = (p ? 'מחברים שעון של ' + p.name + '.' : 'מחברים שעון למתאמן חדש.') +
+          (p && p.deviceName ? ' בפעם הקודמת הוא היה מחובר לשעון "' + p.deviceName + '".' : '') +
+          ' בחלון הבא של הדפדפן בוחרים את השעון שלו מהרשימה. אם יש שם כמה מכשירים, מקרבים את השעון למחשב: ליד המכשיר שלו יופיע סמל עוצמת האות מלא.';
+      };
+      who.onchange = showNew; showNew();
+      dlg.returnValue = '';
+      dlg.addEventListener('close', () => {
+        if (dlg.returnValue !== 'ok' && dlg.returnValue !== 'quick') return resolve(null);
+        askAssign.quick = dlg.returnValue === 'quick';
+        if (who.value !== '__new') return resolve(people.find(p => p.id === who.value) || null);
+        const num = (el, lo, hi, d) => { const v = parseInt(el.value, 10); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+        const p = newPerson({
+          name: $('#asPName').value.trim() || $('#asPName').placeholder,
+          age: num($('#asAge'), 10, 95, 30), weight: num($('#asWeight'), 30, 200, 70),
+          sex: $('#asSex').value === 'm' ? 'm' : 'f'
+        });
+        people.push(p);
+        resolve(p);
+      }, { once: true });
+      dlg.showModal();
+      setTimeout(() => $('#asPName').focus(), 50);
+    });
+  }
+
+  /** Attach a connected source (Bluetooth watch or the local bridge). Resolves to false when the
+      connection was cancelled. A studio bracelet may stay unassigned until "who wears what" is answered. */
+  async function attach(devId, src, name, forId, quiet) {
+    const old = watches.get(devId);
+    let person = forId ? people.find(p => p.id === forId) : null;
+    // Every time a watch is connected the name is asked again. Only a watch chosen for a named
+    // trainee from the settings table skips the question.
+    if (!person && !studio()) {
+      const last = old ? people.find(p => p.id === old.userId) : people.find(p => p.deviceId === devId);
+      person = await askAssign(name, last && last.id);
+      if (!person) return false;
+    }
+    if (!person && studio() && old) person = people.find(p => p.id === old.userId) || null;
+
+    const tag = studio() || devId.startsWith('bridge:') ? showLabel(ensureBracelet(devId, name).label) : '';
+    if (person) {
+      const prev = watchOf(person.id);
+      if (prev && prev.id !== devId) dropWatch(prev.id);    // one watch per person
+      if (!studio()) { person.deviceId = devId; person.deviceName = name; }   // personal watches are remembered
+    }
+    watches.set(devId, { id: devId, src, userId: person ? person.id : null, name, state: 'on' });
+    persist();
+    if (person && !session.byId(person.id)) session.addUser(person);
+    ui.build(); ui.update();
+    refillPeople();
+    if (quiet) return true;                                // several at once: one summary at the end
+    if (studio() && !forId) { flash(tag + ' מחובר. בוחרים מי עונד אותו או רושמים שם', '', 8000); openBracelets(); }
+    else if (person) flash((tag || name) + ' מחובר, משויך אל ' + person.name);
+    return true;
+  }
+
+  /** Connect a watch. In personal mode the trainee is chosen first and shown on the board with a
+      "choosing a watch" mark, so it is clear whose watch is being picked from the browser's list. */
+  async function connectWatch(opt = {}) {
+    if (mode !== 'live') return;
+    // With the local bridge running, all the waiting watches are on one screen. opt.web = the browser's own list.
+    if (isLocal && !opt.web && await bridgeList()) { openCheckin(opt.forId); return; }
+    if (!opt.forId && !studio()) {
+      const free = people.filter(p => !watchOf(p.id));
+      const p = await askAssign('', free[0] && free[0].id, true);
+      if (!p) return;
+      opt = { ...opt, forId: p.id, quick: askAssign.quick };   // quick = false: the trainee chose the browser's list
+    }
+    // A trainee's watch from last time is taken straight from the browser's memory, with no list. opt.quick === false skips it.
+    if (opt.forId && !opt.known && opt.quick !== false && !opt.web && !studio() && HR.BleSource.canReconnect) {
+      const id = rememberedId(people.find(x => x.id === opt.forId));
+      const known = id && await HR.BleSource.knownDevice(id);
+      if (known) opt = { ...opt, known };
+      else if (opt.quick) flash('השעון הקודם לא שמור בדפדפן. בוחרים אותו מהרשימה', 'error', 5000);
+    }
+    ui.pendingId = opt.forId || null;
+    if (opt.forId) {
+      const p = people.find(x => x.id === opt.forId);
+      if (p && !session.byId(p.id) && !session.ended) { session.addUser(p); ui.build(); }
+      ui.update();
+    }
+    try { await connectWatchInner(opt); }
+    finally { ui.pendingId = null; syncLive(); ui.update(); }
+  }
+
+  /** Shows the connected device's live heart rate and asks whether it is the right one. Resolves to 'ok', 'again' or 'cancel'. */
+  function confirmWatch(person, deviceName, getBpm) {
+    return new Promise(resolve => {
+      const dlg = $('#confirmHr');
+      $('#chWho').textContent = person ? person.name : '';
+      $('#chDev').textContent = deviceName;
+      const draw = () => { const b = getBpm(); $('#chBpm').textContent = b || '--'; $('#chBpm').dataset.live = b ? '1' : ''; };
+      draw();
+      const timer = setInterval(draw, 500);
+      dlg.returnValue = '';
+      dlg.addEventListener('close', () => {
+        clearInterval(timer);
+        resolve(dlg.returnValue === 'ok' ? 'ok' : dlg.returnValue === 'again' ? 'again' : 'cancel');
+      }, { once: true });
+      dlg.showModal();
+    });
+  }
+
+  async function connectWatchInner(opt) {
+    if (!HR.BleSource.supported) { showHelp(); return; }
+
+    let devId = null, lastBpm = 0, lastAt = 0;
+    const src = new HR.BleSource(
+      (bpm, dt) => { lastBpm = bpm; lastAt = performance.now(); if (devId) onBpm(devId, bpm, dt); },
+      (state, info) => {
+        if (state === 'choosing') {
+          const p = people.find(x => x.id === opt.forId);
+          flash(p ? 'בוחרים את השעון של ' + p.name + ' מהרשימה של הדפדפן' : 'בוחרים את השעון מהרשימה של הדפדפן', 'wait', 0);
+        }
+        else if (state === 'connecting') flash('מתחבר אל ' + info.name, 'wait', 0);
+        else if (state === 'reconnecting') { const w = watches.get(devId); if (w) w.state = 'lost'; flash(info.name + ' התנתק, מנסה לחבר מחדש', 'wait', 0); ui.update(); }
+        else if (state === 'connected' && info.again) { const w = watches.get(devId); if (w) w.state = 'on'; flash(info.name + ' חזר להיות מחובר'); ui.update(); }
+        else if (state === 'disconnected' && devId && watches.get(devId) && watches.get(devId).src === src) {
+          watches.delete(devId);
+          if (!info || !info.manual) flash(((info && info.name) || 'השעון') + ' התנתק. לוחצים על "חיבור שעון" כדי לחבר שוב', 'error', 12000);
+          syncLive(); refillPeople();
+        }
+      }
+    );
+    try {
+      if (opt.known) await src.connectTo(opt.known, opt.waitMs || 8000);
+      else await src.connect({ all: !!opt.all });
+    } catch (e) {
+      if (opt.known && !opt.batch) {
+        // The list can only be opened by a click, so it is offered as a button.
+        flash(e && e.name === 'NotInRange'
+          ? (opt.known.name || 'השעון') + ' לא נמצא בטווח. מדליקים אותו ומקרבים, או בוחרים מהרשימה'
+          : 'החיבור המהיר נכשל. בוחרים את השעון מהרשימה', 'error', 15000,
+          { label: 'בחירה מהרשימה', run: () => connectWatch({ ...opt, known: null, quick: false }) });
+        return;
+      }
+      if (opt.known) return;
+      if (e && e.name === 'NotFoundError') {
+        flash(opt.all ? 'לא נבחר מכשיר' : 'לא נבחר שעון. השעון לא הופיע ברשימה?', 'error', 15000,
+          opt.all ? null : { label: 'הצגת כל המכשירים', run: () => connectWatch({ ...opt, all: true }) });
+      } else if (e && e.message === 'no-hr-service') {
+        flash((e.deviceName || 'המכשיר') + ' לא משדר דופק. מפעילים בשעון "שידור דופק" ומנסים שוב', 'error', 15000);
+      } else {
+        flash('החיבור נכשל: ' + (e && e.message ? e.message : e), 'error', 15000);
+      }
+      return;
+    }
+    const id = src.id;
+    let name = src.name;
+    // Two devices with the same name (two iPhones): add the short tag so each can be told apart.
+    if ([...watches.values()].some(w => w.id !== id && w.name === name)) name += ' · ' + HR.BleSource.shortId(id);
+
+    // The browser's list cannot say whose device is whose (a phone shows up as an address). So, before the
+    // device goes onto the trainee's tile, its heart rate is shown: it must match the number on her own watch or phone.
+    if (opt.forId && !studio() && !opt.known) {
+      const who = people.find(x => x.id === opt.forId);
+      const verdict = await confirmWatch(who, name, () => (performance.now() - lastAt < 4000 ? lastBpm : 0));
+      if (verdict !== 'ok') {
+        src.disconnect();
+        if (verdict === 'again') return connectWatchInner(opt);   // back to the browser's list, for the same trainee
+        flash('החיבור בוטל', '', 4000);
+        return;
+      }
+    }
+
+    const old = watches.get(id);
+    if (old && old.src !== src) { old.src.manual = true; old.src._cleanup(); }   // same watch picked twice
+    devId = id;
+    const ok = await attach(id, src, name, opt.forId, opt.batch);
+    if (!ok) { devId = null; if (!old) src.disconnect(); else watches.delete(id); restChip(); flash('החיבור בוטל', '', 4000); }
+  }
+
+  /* ---------- everything that was connected before, in one press ---------- */
+  /** Watches the browser remembers that are not on the board now: a trainee's own (personal) or the numbered bracelets (studio). */
+  function reconnectTargets() {
+    if (mode !== 'live' || !HR.BleSource.canReconnect) return [];
+    if (studio()) return bracelets.filter(b => !String(b.id).startsWith('bridge:') && !watches.has(b.id)).map(b => ({ deviceId: b.id, label: showLabel(b.label), person: null }));
+    return people.filter(p => rememberedId(p) && !watchOf(p.id)).map(p => ({ deviceId: rememberedId(p), label: p.name, person: p }));
+  }
+
+  function renderReconnect() {
+    const n = reconnectTargets().length;
+    for (const b of [$('#btnReconnect'), $('#btnReconnect2')]) {
+      b.hidden = n === 0;
+      b.textContent = n === 1 ? 'חיבור השעון הקודם' : 'חיבור ' + n + ' שעונים קודמים';
+    }
+  }
+
+  async function reconnectAll() {
+    const targets = reconnectTargets();
+    if (!targets.length) return;
+    const btns = [$('#btnReconnect'), $('#btnReconnect2')];
+    btns.forEach(b => { b.disabled = true; });
+    let ok = 0;
+    const missed = [];
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        const t = targets[i];
+        flash('מחבר ' + t.label + ' (' + (i + 1) + ' מתוך ' + targets.length + ')', 'wait', 0);
+        const known = await HR.BleSource.knownDevice(t.deviceId);
+        if (known) await connectWatchInner({ known, forId: t.person ? t.person.id : undefined, batch: true, waitMs: 5000 });
+        if (watches.has(t.deviceId)) ok++; else missed.push(t.label);
+      }
+    } finally { btns.forEach(b => { b.disabled = false; }); }
+    syncLive(); refillPeople(); ui.update();
+    flash(ok + ' מתוך ' + targets.length + ' חוברו' + (missed.length ? '. לא נמצאו בטווח: ' + missed.join(', ') : ''), missed.length ? 'error' : '', 12000);
+    if (studio() && ok) openBracelets();
+  }
+  $('#btnReconnect').addEventListener('click', reconnectAll);
+  $('#btnReconnect2').addEventListener('click', reconnectAll);
+
+  /* Local bridge (tools/hr_bridge.py): reads every watch through Windows, for watches the browser
+     cannot see. Only tried when the board itself runs on this computer. Each watch it finds is a
+     device 'bridge:<address>', so any number of them can be on the board together. */
+  const BRIDGE = 'http://127.0.0.1:5174';
+  const bridgeId = d => 'bridge:' + d.id;
+  async function bridgeGet(path) {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 1200);
+    try { const r = await fetch(BRIDGE + path, { cache: 'no-store', signal: c.signal }); return r.ok ? await r.json() : null; }
+    catch (e) { return null; }
+    finally { clearTimeout(t); }
+  }
+  /** The bridge's watches, or null when it is not running. An old single-watch bridge answers with one watch. */
+  async function bridgeList() {
+    const j = await bridgeGet('/devices');
+    if (!j) return null;
+    if (Array.isArray(j.devices)) return j.devices;
+    return [{ id: 'main', name: j.name || 'שעון דרך הגשר', connected: !!j.connected, state: j.connected ? 'connected' : 'idle', bpm: j.bpm, age: j.age, rssi: null, legacy: true }];
+  }
+  /** Commands to the bridge: connect to a waiting watch, or let go of one. */
+  async function bridgeCommand(cmd, id) {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 4000);
+    try { const r = await fetch(BRIDGE + '/' + cmd + '?id=' + encodeURIComponent(id), { method: 'POST', signal: c.signal }); return r.ok; }
+    catch (e) { return false; }
+    finally { clearTimeout(t); }
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  /** Connect one waiting watch and put it on a trainee. Resolves to true once it is on the board. */
+  async function assignDevice(dev, person) {
+    const id = bridgeId(dev);
+    if (ci.busy.has(id)) return false;
+    ci.busy.add(id); ciRender();
+    try {
+      if (!dev.legacy) {
+        if (!(await bridgeCommand('connect', dev.id))) { flash('הגשר לא ענה. בודקים שהוא פועל', 'error', 8000); return false; }
+        let on = false;
+        for (let i = 0; i < 30 && !on; i++) {
+          await wait(500);
+          const l = await bridgeList();
+          const d = l && l.find(x => x.id === dev.id);
+          on = !!(d && d.connected);
+        }
+        if (!on) {
+          bridgeCommand('disconnect', dev.id);
+          flash('לא הצלחתי להתחבר אל ' + (dev.name || 'השעון') + '. מקרבים אותו ומנסים שוב', 'error', 10000);
+          return false;
+        }
+      }
+      let name = dev.name || 'שעון דרך הגשר';
+      if ([...watches.values()].some(w => w.id !== id && w.name === name)) name += ' · ' + HR.BleSource.shortId(dev.id);
+      const src = { disconnect() { if (!dev.legacy) bridgeCommand('disconnect', dev.id); } };   // frees the watch: it waits and advertises again
+      const ok = await attach(id, src, name, person.id);
+      if (!ok) return false;
+      startBridgePolling();
+      return true;
+    } finally { ci.busy.delete(id); ciRender(); }
+  }
+
+  /* ---------- check-in: every waiting watch on one screen, each one onto its trainee ----------
+     The bridge lists all the watches that are broadcasting, with their signal strength. A watch
+     held next to the computer has a much stronger signal than the rest, so it is recognised and put
+     on the trainee that is selected. The same list works by hand: select a trainee, press "assign". */
+  const ci = { active: null, list: null, timer: null, near: null, nearSince: 0, busy: new Set(), rows: new Map(), msg: '', polling: false, pSig: '' };
+  const NEAR_DBM = -58, NEAR_GAP = 10, NEAR_MS = 1200;
+  const sigLevel = r => (r == null ? -1 : r >= -50 ? 4 : r >= -60 ? 3 : r >= -70 ? 2 : r >= -80 ? 1 : 0);
+  const devNum = d => brNum(braceletOf(bridgeId(d)) || { label: '' });
+  const activePerson = () => people.find(p => p.id === ci.active) || null;
+
+  /** The next trainee after this one who has no watch yet. */
+  function ciAdvance(fromId) {
+    const n = people.length, start = people.findIndex(p => p.id === fromId);
+    for (let k = 1; k <= n; k++) { const p = people[(start + k) % n]; if (!watchOf(p.id)) return p.id; }
+    return null;
+  }
+
+  function beep() {
+    try {
+      const a = new (window.AudioContext || window.webkitAudioContext)();
+      const o = a.createOscillator(), g = a.createGain();
+      o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(a.destination); o.start();
+      setTimeout(() => { o.stop(); a.close(); }, 130);
+    } catch (e) { /* no sound: the screen shows it */ }
+  }
+
+  async function assignActive(dev) {
+    const p = activePerson();
+    if (!p) return;
+    const ok = await assignDevice(dev, p);
+    if (!ok) return;
+    ci.msg = p.name + ' ← ' + (labelOf(bridgeId(dev)) || dev.name);
+    ci.active = ciAdvance(p.id);
+    beep(); ciRender();
+  }
+
+  function ciRender() {
+    const dlg = $('#checkin');
+    if (!dlg.open) return;
+    // trainees: rebuilt only when something changed, so a click is never lost to a redraw
+    const sig = ci.active + '#' + people.map(p => p.id + ':' + p.name + ':' + (watchOf(p.id) ? (labelOf(watchOf(p.id).id) || watchOf(p.id).name) : '')).join('|');
+    if (sig !== ci.pSig) {
+      ci.pSig = sig;
+      const ul = $('#ciPeople'); ul.innerHTML = '';
+      $('#ciPeopleEmpty').hidden = people.length > 0;
+      for (const p of people) {
+        const w = watchOf(p.id);
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'ci-person'; b.setAttribute('aria-pressed', String(p.id === ci.active));
+        const nm = document.createElement('span'); nm.textContent = p.name;
+        const st = document.createElement('small'); st.textContent = w ? '✓ ' + (labelOf(w.id) || w.name) : 'ממתין לשעון'; st.dataset.on = w ? '1' : '';
+        b.append(nm, st);
+        b.addEventListener('click', () => { ci.active = p.id; ciRender(); });
+        li.appendChild(b); ul.appendChild(li);
+      }
+    }
+    $('#ciCount').textContent = people.filter(p => watchOf(p.id)).length + ' מתוך ' + people.length;
+    $('#ciMsg').textContent = ci.msg;
+    $('#ciOffline').hidden = !!ci.list;
+
+    const box = $('#ciDevs');
+    const list = (ci.list || []).slice().sort((a, b) => devNum(a) - devNum(b) || String(a.name).localeCompare(String(b.name)) || a.id.localeCompare(b.id));
+    $('#ciDevsEmpty').hidden = !ci.list || list.length > 0;
+    const keep = new Set();
+    list.forEach((d, i) => {
+      keep.add(d.id);
+      let r = ci.rows.get(d.id);
+      if (!r) { r = makeCiRow(d.id); ci.rows.set(d.id, r); }
+      if (box.children[i] !== r.el) box.insertBefore(r.el, box.children[i] || null);
+      updateCiRow(r, d);
+    });
+    for (const [id, r] of ci.rows) if (!keep.has(id)) { r.el.remove(); ci.rows.delete(id); }
+  }
+
+  function makeCiRow(id) {
+    const el = document.createElement('div');
+    el.className = 'ci-dev';
+    el.innerHTML = `
+      <input class="ci-label" type="text" maxlength="8" inputmode="numeric" aria-label="מספר השעון" autocomplete="off">
+      <div class="ci-dinfo"><b class="ci-dname"></b><small class="ci-dsub"></small></div>
+      <span class="ci-sig" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="ci-bpm num">--</span>
+      <div class="ci-act"></div>`;
+    const r = { el, id, dev: null, actSig: null, label: el.querySelector('.ci-label'), dname: el.querySelector('.ci-dname'), dsub: el.querySelector('.ci-dsub'), sig: el.querySelector('.ci-sig'), bpm: el.querySelector('.ci-bpm'), act: el.querySelector('.ci-act') };
+    // The number stays with this watch from now on: match it to the sticker on the watch.
+    r.label.addEventListener('change', () => {
+      const b = braceletOf(bridgeId({ id })) || ensureBracelet(bridgeId({ id }), r.dev ? r.dev.name : '');
+      b.label = r.label.value.trim() || b.label;
+      persist(); ci.pSig = ''; ciRender(); ui.update();
+    });
+    return r;
+  }
+
+  function updateCiRow(r, d) {
+    r.dev = d;
+    const id = bridgeId(d), w = watches.get(id), owner = w && people.find(p => p.id === w.userId);
+    const busy = ci.busy.has(id);
+    if (document.activeElement !== r.label) r.label.value = labelOf(id) || '';
+    r.dname.textContent = d.name || 'שעון';
+    r.dsub.textContent = 'מזהה ' + HR.BleSource.shortId(d.id) + (d.rssi != null ? ' · ' + d.rssi + ' dBm' : '');
+    r.sig.dataset.lvl = String(sigLevel(d.rssi));
+    const live = d.connected && d.bpm > 0 && d.age != null && d.age < 5;
+    r.bpm.textContent = live ? d.bpm : '--'; r.bpm.dataset.live = live ? '1' : '';
+    r.el.dataset.state = w ? 'assigned' : busy ? 'busy' : 'idle';
+    r.el.dataset.near = ci.near === d.id ? '1' : '';
+    const p = activePerson();
+    const sig = [w ? w.userId : '', busy ? 1 : 0, p ? p.id + p.name : '', owner ? owner.name : ''].join('|');
+    if (r.actSig === sig) return;
+    r.actSig = sig;
+    r.act.innerHTML = '';
+    if (owner) {
+      const o = document.createElement('span'); o.className = 'ci-owner'; o.textContent = owner.name;
+      const x = document.createElement('button'); x.type = 'button'; x.className = 'mini-btn'; x.textContent = 'ביטול';
+      x.addEventListener('click', () => { dropWatch(id); syncLive(); refillPeople(); ui.update(); ci.pSig = ''; ciRender(); });
+      r.act.append(o, x);
+    } else if (busy) {
+      const s = document.createElement('span'); s.className = 'ci-busy'; s.textContent = 'מתחבר…'; r.act.appendChild(s);
+    } else {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ci-assign'; b.disabled = !p;
+      b.textContent = p ? 'שייך ל' + p.name : 'בוחרים מתאמן';
+      b.addEventListener('click', () => assignActive(r.dev));
+      r.act.appendChild(b);
+    }
+  }
+
+  /** The waiting watch that is clearly closest to the computer, if any. */
+  function ciDetectTap() {
+    const cand = ci.list.filter(d => d.state === 'idle' && d.rssi != null && !watches.has(bridgeId(d)) && !ci.busy.has(d.id)).sort((a, b) => b.rssi - a.rssi);
+    const best = cand[0], next = cand[1];
+    const near = best && best.rssi >= NEAR_DBM && (!next || best.rssi - next.rssi >= NEAR_GAP) ? best : null;
+    if (!near) { ci.near = null; return; }
+    if (ci.near !== near.id) {
+      ci.near = near.id; ci.nearSince = Date.now();
+      const r = ci.rows.get(near.id);
+      if (r) r.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return;
+    }
+    if ($('#ciTap').checked && activePerson() && Date.now() - ci.nearSince >= NEAR_MS) {
+      ci.near = null;
+      assignActive(near);
+    }
+  }
+
+  async function ciTick() {
+    if (ci.polling) return;
+    ci.polling = true;
+    try {
+      ci.list = await bridgeList();
+      if (ci.list) { for (const d of ci.list) ensureBracelet(bridgeId(d), d.name || ''); ciDetectTap(); }
+      ciRender();
+    } finally { ci.polling = false; }
+  }
+
+  /** Open the check-in screen. auto = only when the bridge is running (a new workout starting). */
+  async function openCheckin(forId, auto) {
+    if (mode !== 'live') return;
+    const list = await bridgeList();
+    if (!list && auto) return;
+    const dlg = $('#checkin');
+    ci.list = list; ci.msg = ''; ci.near = null; ci.pSig = ''; ci.rows.clear(); $('#ciDevs').innerHTML = '';
+    ci.active = forId && people.some(p => p.id === forId) ? forId : ciAdvance(null);
+    if (!dlg.open) dlg.showModal();
+    ciRender();
+    clearInterval(ci.timer);
+    ci.timer = setInterval(ciTick, 1000);
+    ciTick();
+  }
+
+  $('#checkin').addEventListener('close', () => { clearInterval(ci.timer); ci.timer = null; syncLive(); ui.update(); });
+  $('#ciDone').addEventListener('click', () => $('#checkin').close());
+  $('#ciWeb').addEventListener('click', () => { const f = ci.active; $('#checkin').close(); connectWatch({ forId: f || undefined, web: true }); });
+  $('#ciAddForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const inp = $('#ciAddName'), name = inp.value.trim();
+    if (!name) return;
+    const p = newPerson({ name });
+    people.push(p); persist(); refillPeople();
+    ci.active = p.id; inp.value = ''; ci.pSig = ''; ciRender();
+  });
+
+  let bridgeTimer = null, bridgeMisses = 0;
+  function startBridgePolling() {
+    if (bridgeTimer) return;
+    bridgeTimer = setInterval(async () => {
+      const mine = [...watches.values()].filter(w => w.id.startsWith('bridge:'));
+      if (!mine.length) { clearInterval(bridgeTimer); bridgeTimer = null; return; }
+      const list = await bridgeList();
+      if (!list) {
+        if (++bridgeMisses < 3) return;                   // one slow answer is not a stopped bridge
+        bridgeMisses = 0;
+        for (const w of mine) watches.delete(w.id);
+        flash('הגשר המקומי נעצר. מפעילים שוב את start_bridge.bat', 'error', 12000);
+        syncLive(); refillPeople(); ui.update();
+        return;
+      }
+      bridgeMisses = 0;
+      for (const w of mine) {
+        const d = list.find(x => bridgeId(x) === w.id);
+        if (d && d.connected && d.bpm > 0 && d.age != null && d.age < 5) onBpm(w.id, d.bpm, 1);
+        else if (w.state !== 'lost' && watches.get(w.id)) { w.state = 'lost'; ui.update(); }
+      }
+    }, 1000);
+  }
+
+  function showHelp() {
+    $('#helpUnsupported').hidden = HR.BleSource.supported || isLocal;
+    $('#help').showModal();
+  }
+
+  /* ---------- settings: people & watches ---------- */
+  function refillPeople() {
+    renderReconnect();
+    ui.fillPeople(people, id => {
+      const w = watchOf(id);
+      return w && { name: studio() ? labelOf(w.id) + ' · ' + w.name : w.name, state: w.state };
+    }, studio());
+  }
+
+  /* ---------- studio bracelets: who wears which one ---------- */
+  const brDraft = new Map();      // what was typed in the dialog, kept while it is redrawn
+  const brNum = b => parseInt((String(b.label).match(/(\d+)\s*$/) || [])[1], 10) || 1e9;
+
+  function captureBracelets() {
+    for (const r of document.querySelectorAll('#brList .br-row')) {
+      brDraft.set(r.dataset.id, {
+        label: r.querySelector('.br-label').value, who: r.querySelector('.br-who').value,
+        nName: r.querySelector('.br-nname').value, nAge: r.querySelector('.br-nage').value,
+        nWeight: r.querySelector('.br-nweight').value, nSex: r.querySelector('.br-nsex').value
+      });
+    }
+  }
+
+  function renderBracelets() {
+    const list = $('#brList');
+    list.innerHTML = '';
+    const live = [...watches.values()].sort((a, b) => brNum(braceletOf(a.id) || {}) - brNum(braceletOf(b.id) || {}));
+    $('#brEmpty').hidden = live.length > 0;
+    $('#brOk').hidden = live.length === 0;
+    const away = bracelets.filter(b => !watches.has(b.id));
+    $('#brAway').hidden = away.length === 0;
+    $('#brAway').textContent = away.length ? 'רשומים ולא מחוברים כרגע: ' + away.map(b => b.label).join(', ') : '';
+
+    for (const w of live) {
+      const b = braceletOf(w.id) || { label: w.name };
+      const d = brDraft.get(w.id) || {};
+      const row = document.createElement('div');
+      row.className = 'br-row';
+      row.dataset.id = w.id;
+      row.dataset.state = w.state;
+      row.innerHTML = `
+        <div class="br-id">
+          <input type="text" class="br-label" maxlength="16" aria-label="שם הצמיד" autocomplete="off">
+          <small class="br-dev"></small>
+        </div>
+        <select class="br-who" aria-label="מי עונד את הצמיד"></select>
+        <div class="br-new" hidden>
+          <input type="text" class="br-nname" maxlength="24" dir="auto" autocomplete="off" aria-label="שם המתאמן החדש" placeholder="שם המתאמן">
+          <input type="number" class="br-nage" min="10" max="95" inputmode="numeric" aria-label="גיל" value="30">
+          <input type="number" class="br-nweight" min="30" max="200" inputmode="numeric" aria-label="משקל" value="70">
+          <select class="br-nsex" aria-label="מין"><option value="f">נקבה</option><option value="m">זכר</option></select>
+        </div>`;
+      row.querySelector('.br-label').value = d.label != null ? d.label : b.label;
+      const short = HR.BleSource.shortId(w.id);
+      row.querySelector('.br-dev').textContent = w.id.startsWith('bridge:') || w.name.includes(short) ? w.name : w.name + ' · ' + short;
+      row.querySelector('.br-dev').title = 'מזהה Bluetooth של הצמיד: ' + w.id;
+
+      const who = row.querySelector('.br-who');
+      const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; who.appendChild(o); };
+      add('', 'בוחרים מתאמן…');
+      for (const p of people) add(p.id, p.name);
+      add('__new', '＋ מתאמן חדש');
+      who.value = d.who != null ? d.who : (w.userId || '');
+      if (who.value !== (d.who != null ? d.who : (w.userId || ''))) who.value = '';
+      const nw = row.querySelector('.br-new');
+      const sync = () => { nw.hidden = who.value !== '__new'; row.dataset.set = who.value ? '1' : ''; };
+      who.addEventListener('change', () => { sync(); if (!nw.hidden) row.querySelector('.br-nname').focus(); });
+      row.querySelector('.br-nname').value = d.nName || '';
+      if (d.nAge) row.querySelector('.br-nage').value = d.nAge;
+      if (d.nWeight) row.querySelector('.br-nweight').value = d.nWeight;
+      if (d.nSex) row.querySelector('.br-nsex').value = d.nSex;
+      sync();
+      list.appendChild(row);
+    }
+  }
+
+  function openBracelets() {
+    if (mode !== 'live') return;
+    const dlg = $('#bracelets');
+    if (dlg.open) captureBracelets(); else brDraft.clear();
+    renderBracelets();
+    $('#brErr').hidden = true;
+    if (!dlg.open) dlg.showModal();
+  }
+
+  /** Returns an error text, or '' once everything was applied. */
+  function applyBracelets() {
+    const rows = [...document.querySelectorAll('#brList .br-row')];
+    const num = (el, lo, hi, d) => { const v = parseInt(el.value, 10); return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
+    const used = new Set();
+    for (const r of rows) {
+      const v = r.querySelector('.br-who').value;
+      if (!v || v === '__new') continue;
+      if (used.has(v)) return 'מתאמן אחד לא יכול לעבוד עם שני צמידים. בוחרים מתאמן אחר באחד מהם.';
+      used.add(v);
+    }
+    for (const r of rows) {
+      const id = r.dataset.id, w = watches.get(id);
+      if (!w) continue;
+      const b = braceletOf(id);
+      const label = r.querySelector('.br-label').value.trim();
+      if (b && label) b.label = label;
+      const v = r.querySelector('.br-who').value;
+      let person = null;
+      if (v === '__new') {
+        person = newPerson({
+          name: r.querySelector('.br-nname').value.trim() || ('מתאמן ' + (people.length + 1)),
+          age: num(r.querySelector('.br-nage'), 10, 95, 30), weight: num(r.querySelector('.br-nweight'), 30, 200, 70),
+          sex: r.querySelector('.br-nsex').value === 'm' ? 'm' : 'f'
+        });
+        people.push(person);
+      } else if (v) person = people.find(p => p.id === v) || null;
+      w.userId = person ? person.id : null;
+    }
+    persist();
+    syncLive();
+    refillPeople();
+    restChip();
+    return '';
+  }
+
+  $('#brOk').addEventListener('click', () => {
+    const err = applyBracelets();
+    const e = $('#brErr');
+    e.textContent = err; e.hidden = !err;
+    if (!err) { $('#bracelets').close('ok'); flash('השיוך נשמר', '', 4000); }
+  });
+  $('#brConnect').addEventListener('click', () => { captureBracelets(); connectWatch(); });
+  // "Assign watches": the check-in screen when the bridge is running, otherwise the bracelets list (studio).
+  $('#btnBracelets').addEventListener('click', async () => {
+    const list = isLocal ? await bridgeList() : null;
+    if (list || !studio()) openCheckin(); else openBracelets();
+  });
+  $('#bracelets').addEventListener('click', e => { if (e.target === $('#bracelets')) $('#bracelets').close(); });
+  $('#equipIn').addEventListener('change', e => {
+    if (settings.open) applyPeopleEdits();
+    equip = e.target.value === 'studio' ? 'studio' : 'personal';
+    persist(); applyEquip(); refillPeople(); syncLive(); ui.update();
+  });
+  function applyPeopleEdits() {
+    if (mode !== 'live') return;
+    people = ui.readPeople(people);
+    persist();
+    syncLive();
+  }
+  ui.onPeople = async (act, id) => {
+    if ($('#settings').open) applyPeopleEdits();          // keep what was typed before the table is rebuilt
+    if (act === 'watch') await connectWatch({ forId: id });
+    else if (act === 'unwatch') { const w = watchOf(id); if (w) { dropWatch(w.id); flash(w.name + ' נותק', '', 4000); syncLive(); } }
+    else if (act === 'remove') {
+      const p = people.find(x => x.id === id);
+      if (!p || !confirm('להסיר את ' + p.name + ' מהלוח?')) return;
+      const w = watchOf(id); if (w) dropWatch(w.id);
+      people = people.filter(x => x.id !== id);
+      persist(); syncLive();
+    }
+    refillPeople(); ui.update();
+  };
+  $('#btnAddPerson').addEventListener('click', () => {
+    applyPeopleEdits();
+    people.push(newPerson());
+    persist(); syncLive(); refillPeople();
+    const rows = document.querySelectorAll('#peopleTable tbody tr');
+    const last = rows[rows.length - 1];
+    if (last) { const inp = last.querySelector('.r-name-in'); inp.focus(); inp.select(); }
+  });
+
+  /* ---------- controls ---------- */
+  $('#speedIn').value = String(speed);
+  $('#layoutIn').value = layout;
+  $('#speedIn').addEventListener('change', e => { speed = parseInt(e.target.value, 10); demo.setSpeed(speed); persist(); });
+  $('#layoutIn').addEventListener('change', e => { layout = e.target.value; applyLayout(); persist(); setTimeout(() => ui.update(), 0); });
+
+  const settings = $('#settings');
+  function fillSettings() { ui.fillRoster(roster); refillPeople(); fillRooms(); }
+  $('#btnSettings').addEventListener('click', fillSettings);
+  settings.addEventListener('close', () => {
+    const rv = settings.returnValue;
+    settings.returnValue = '';
+    if (rv !== 'start' && rv !== 'save') return;
+    if (mode === 'demo') { roster = ui.readRoster(roster); persist(); startWorkout(); }
+    else { applyPeopleEdits(); captureRooms(); }
+  });
+  document.addEventListener('keydown', e => {
+    if ((e.key === 's' || e.key === 'S' || e.key === 'ד') && !e.target.closest('input,select')) fillSettings();
+  });
+
+  $('#btnEnd').addEventListener('click', () => {
+    if (confirm('לסיים את האימון ולהציג סיכום?')) endWorkout();
+  });
+  $('#btnBack').addEventListener('click', () => { session.ended = false; setSaveNote(''); ui.showLive(); if (mode === 'demo') demo.start(); });
+  $('#btnNew').addEventListener('click', () => newWorkout(false));   // the workout was ended and saved already
+
+  $('#btnWatch').addEventListener('click', () => connectWatch());
+  $('#btnWatch2').addEventListener('click', () => connectWatch());
+  const toggleDemo = () => setMode(mode === 'demo' ? 'live' : 'demo');
+  $('#btnDemo').addEventListener('click', toggleDemo);
+  $('#btnDemo2').addEventListener('click', toggleDemo);
+  $('#btnHelp').addEventListener('click', showHelp);
+  $('#btnHelp2').addEventListener('click', showHelp);
+
+  // Signed-in build only: the login page sets HR_AUTH before it loads the board.
+  if (window.HR_AUTH && typeof window.HR_AUTH.logout === 'function') {
+    $('#btnLogout').hidden = false;
+    $('#btnLogout').addEventListener('click', () => { if (confirm('לצאת מהחשבון במחשב הזה?')) window.HR_AUTH.logout(); });
+  }
+
+  window.addEventListener('resize', () => ui.update());
+  applyLayout();
+  applyEquip();
+  fillSettings();
+  renderRoomChip();
+  setMode(mode);
+  if (mode === 'live' && !roomName()) openRooms();    // first run: ask which room before anything starts
+
+  if (params.get('summary') === '1') endWorkout();   // handy for design checks
+})(window.HR);
+  </script>
 </body>
 </html>
