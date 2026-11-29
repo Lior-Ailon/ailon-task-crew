@@ -57,13 +57,13 @@ function ShelfProductsPage() {
           >
             <div
               className={cn(
-                "absolute -top-6 -left-6 size-32 rounded-full bg-gradient-to-br to-transparent opacity-60 blur-2xl pointer-events-none",
+                "absolute -top-6 -end-6 size-32 rounded-full bg-gradient-to-br to-transparent opacity-60 blur-2xl pointer-events-none",
                 app.watermark,
               )}
             />
             <WatermarkIcon
               className={cn(
-                "absolute -bottom-4 -right-4 size-24 opacity-[0.07] rotate-12 pointer-events-none",
+                "absolute -bottom-4 -start-4 size-24 opacity-[0.07] rotate-12 pointer-events-none",
                 app.iconColor,
               )}
               aria-hidden="true"

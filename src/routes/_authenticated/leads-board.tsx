@@ -196,7 +196,7 @@ function LeadsBoardPage() {
                           onClick={() => navigate({ to: "/leads/$id", params: { id: lead.id } })}
                           className="glass rounded-2xl p-3 cursor-pointer active:cursor-grabbing hover:border-accent/50 transition-colors border border-border/40 relative"
                         >
-                          <div onClick={(e) => e.stopPropagation()} className="absolute top-2 left-2">
+                          <div onClick={(e) => e.stopPropagation()} className="absolute top-2 end-2">
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <button

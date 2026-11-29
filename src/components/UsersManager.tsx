@@ -230,7 +230,7 @@ export function UsersManager() {
                         ? new Date(u.last_sign_in_at).toLocaleDateString("he-IL")
                         : "—"}
                     </td>
-                    <td className="p-3 text-left">
+                    <td className="p-3 text-end">
                       <div className="flex items-center justify-end gap-1">
                         <Button
                           variant="ghost"

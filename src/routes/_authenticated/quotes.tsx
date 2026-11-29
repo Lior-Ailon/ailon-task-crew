@@ -338,7 +338,7 @@ function QuotesPage() {
         <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) resetForm(); }}>
           <DialogTrigger asChild>
             <Button className="font-semibold">
-              <Plus className="size-4 ml-1" />
+              <Plus className="size-4 me-1" />
               חדש
             </Button>
           </DialogTrigger>
@@ -406,7 +406,7 @@ function QuotesPage() {
                 <div className="flex items-center justify-between">
                   <Label className="text-base font-semibold">מודולים / סעיפים</Label>
                   <Button type="button" size="sm" variant="outline" className="glass" onClick={addModule}>
-                    <Plus className="size-3.5 ml-1" />
+                    <Plus className="size-3.5 me-1" />
                     הוסף מודול
                   </Button>
                 </div>
@@ -498,12 +498,12 @@ function QuotesPage() {
       </header>
 
       <div className="relative">
-        <Search className="size-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+        <Search className="size-4 absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <Input
           placeholder="חיפוש..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="pr-10 glass"
+          className="ps-10 glass"
         />
       </div>
 
