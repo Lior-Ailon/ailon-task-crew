@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <base href="/fitness/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Live Workout · לוח דופק חי</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23080b1a'/%3E%3Cpath d='M5 26h10l4-11 6 21 5-15 3 5h10' fill='none' stroke='%23ff3d5a' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Heebo:wght@400;600;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-view="live" data-layout="ref" data-mode="live">
+
+  <!-- ================= LIVE BOARD ================= -->
+  <div id="live" class="view">
+    <header class="bar">
+      <div class="kpi">
+        <svg class="ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="27" r="16"/><path d="M24 27V16M19 6h10M24 6v5M38 11l-3 3"/></svg>
+        <div><b id="elapsed" class="num">00:00</b><span>מתחילת האימון</span></div>
+      </div>
+      <div class="kpi">
+        <svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4c1 8 10 12 10 24a10 10 0 0 1-20 0c0-5 3-8 5-11 1 4 3 5 4 5 1-6-1-11 1-18z" fill="currentColor"/></svg>
+        <div><b id="kcalTotal" class="num">0</b><span>קלוריות (סה"כ)</span></div>
+      </div>
+
+      <div class="title">
+        <svg class="ecg l" viewBox="0 0 120 40" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="100" d="M0 22h34l6-14 8 30 7-24 5 8h60"/></svg>
+        <h1><i class="live-dot" aria-hidden="true"></i>LIVE WORKOUT</h1>
+        <span id="modeChip" class="mode-chip" hidden>הדגמה</span>
+        <button type="button" id="roomChip" class="room-chip" data-only="live" title="החלפת חדר"><small>חדר</small><b id="roomChipText"></b></button>
+        <svg class="ecg r" viewBox="0 0 120 40" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="100" d="M0 22h34l6-14 8 30 7-24 5 8h60"/></svg>
+      </div>
+
+      <div class="kpi">
+        <svg class="ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 40S6 29 6 17a9 9 0 0 1 18-3 9 9 0 0 1 18 3c0 12-18 23-18 23z"/><path d="M12 24h7l3-6 4 11 3-5h7"/></svg>
+        <div><b id="avgHr" class="num">--</b><span>דופק ממוצע</span></div>
+      </div>
+      <div class="kpi">
+        <svg class="ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="24" r="18"/><path d="M24 13v11l7 5"/></svg>
+        <div><b id="nowClock" class="num">--:--</b><span>כעת</span></div>
+      </div>
+    </header>
+
+    <main class="stage" id="stage">
+      <section id="empty" class="empty" hidden>
+        <div class="empty-in">
+          <svg class="empty-art" viewBox="0 0 240 80" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="100" d="M0 44h68l12-28 16 60 14-48 10 16h120"/></svg>
+          <h2>מחברים שעון ומתחילים</h2>
+          <p>כל שעון או רצועה שמשדרים דופק ב-Bluetooth מקבלים כאן אריח משלהם, עם הדופק, אזור המאמץ והקלוריות.</p>
+          <div class="empty-actions">
+            <button type="button" id="btnReconnect2" class="pill-btn solid" hidden title="מחבר בלחיצה אחת את השעונים שהיו מחוברים בפעם הקודמת"></button>
+            <button type="button" id="btnWatch2" class="pill-btn solid">חיבור שעון</button>
+            <button type="button" id="btnDemo2" class="pill-btn">לראות הדגמה</button>
+          </div>
+          <ol class="empty-steps">
+            <li><b class="num">1</b><span>מפעילים שידור דופק בשעון</span></li>
+            <li><b class="num">2</b><span>לוחצים "חיבור שעון"</span></li>
+            <li><b class="num">3</b><span id="emptyStep3">משייכים את השעון למתאמן</span></li>
+          </ol>
+          <button type="button" id="btnHelp2" class="link-btn">איך מחברים שעון?</button>
+        </div>
+      </section>
+
+      <section id="grid" class="grid" aria-label="מתאמנים"></section>
+
+      <aside class="board" aria-label="דירוג בזמן אמת">
+        <h2>
+          <svg viewBox="0 0 48 48" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8h20v10a10 10 0 0 1-20 0V8zM14 12H6c0 7 3 11 8 12M34 12h8c0 7-3 11-8 12M24 28v8M16 42h16M19 36h10"/></svg>
+          דירוג בזמן אמת
+        </h2>
+        <ol id="board"></ol>
+        <p id="boardEmpty" class="board-empty" hidden>הדירוג יופיע כשיתחבר השעון הראשון</p>
+      </aside>
+    </main>
+
+    <footer class="foot">
+      <ul class="legend" id="legend" aria-label="אזורי דופק"></ul>
+      <div class="tools">
+        <span id="watchChip" class="watch-chip" hidden aria-live="polite"><span id="chipText"></span><button type="button" id="chipAct" hidden></button></span>
+        <button type="button" id="btnReconnect" class="pill-btn solid" data-only="live" hidden title="מחבר בלחיצה אחת את השעונים שהיו מחוברים בפעם הקודמת, בלי לבחור מהרשימה"></button>
+        <button type="button" id="btnWatch" class="pill-btn solid" data-only="live">חיבור שעון</button>
+        <button type="button" id="btnBracelets" class="pill-btn" data-only="live">שיוך שעונים</button>
+        <button type="button" id="btnDemo" class="pill-btn">הדגמה</button>
+        <button type="button" id="btnHistory" class="pill-btn" data-only="live">יומן</button>
+        <button type="button" id="btnNewLive" class="pill-btn" data-only="live" title="אימון חדש: שומרים את הנוכחי, מנתקים את השעונים ומתחילים מלוח ריק">אימון חדש</button>
+        <button type="button" id="btnReset" class="pill-btn" title="איפוס האימון: מתחילים מאפס בלי לשמור">איפוס</button>
+        <button type="button" id="btnEnd" class="pill-btn">סיום אימון</button>
+        <button type="button" id="btnHelp" class="icon-btn" aria-label="איך מחברים שעון" title="איך מחברים שעון">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.8-2.5 2.2-2.5 4M12 17.2v.1"/></svg>
+        </button>
+        <button type="button" id="btnSettings" class="icon-btn" aria-label="הגדרות (S)" title="הגדרות (S)">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+        <button type="button" id="btnFull" class="icon-btn" aria-label="מסך מלא (F)" title="מסך מלא (F)">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
+        <button type="button" id="btnLogout" class="icon-btn" aria-label="יציאה מהחשבון" title="יציאה מהחשבון" hidden>
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M10 16l-4-4 4-4M6 12h10"/></svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ================= END-OF-WORKOUT SUMMARY ================= -->
+  <div id="summary" class="view" hidden>
+    <header class="s-title">
+      <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M8 6v38" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M8 8h30l-5 8 5 8H8z" fill="#fff"/><path d="M8 8h6v4H8zM20 8h6v4h-6zM14 12h6v4h-6zM26 12h6v4h-6zM8 16h6v4H8zM20 16h6v4h-6zM14 20h6v4h-6zM26 20h6v4h-6z" fill="#0a0f26"/></svg>
+      <h1>סיכום האימון</h1>
+      <span id="sumMeta" class="s-meta"></span>
+      <div class="s-actions">
+        <span id="sumSave" class="s-save" role="status" aria-live="polite"></span>
+        <button type="button" id="btnBack" class="pill-btn">חזרה ללוח</button>
+        <button type="button" id="btnNew" class="pill-btn solid">אימון חדש</button>
+      </div>
+    </header>
+    <div class="s-grid">
+      <section id="podium" class="podium" aria-label="שלושת המובילים"></section>
+      <section class="s-table-wrap" aria-label="טבלת סיכום">
+        <table class="s-table" id="sumTable">
+          <thead>
+            <tr>
+              <th class="c-name" colspan="2">מתאמן</th>
+              <th class="z5">Z5</th><th class="z4">Z4</th><th class="z3">Z3</th><th class="z2">Z2</th><th class="z1">Z1</th>
+              <th>דופק ממוצע</th><th>קלוריות</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= DIALOGS ================= -->
+  <dialog id="detail" aria-labelledby="dName">
+    <form method="dialog" class="d-head">
+      <div>
+        <h2 id="dName"></h2>
+        <p id="dSub" class="d-sub"></p>
+      </div>
+      <div class="d-head-actions">
+        <button type="button" id="dHistory" class="pill-btn" data-only="live">יומן אימונים</button>
+        <button type="button" id="dWatch" class="pill-btn" data-only="live"></button>
+        <button class="icon-btn" value="close" aria-label="סגירה">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+    </form>
+    <div class="d-stats" id="dStats"></div>
+    <div class="d-chart">
+      <canvas id="dChart" aria-label="גרף דופק של 10 הדקות האחרונות" role="img"></canvas>
+      <div class="d-axis"><span>לפני 10 דקות</span><span>עכשיו</span></div>
+    </div>
+    <div class="d-zones" id="dZones"></div>
+  </dialog>
+
+  <dialog id="history" class="hist" aria-labelledby="hiTitle">
+    <form method="dialog" class="hi-top">
+      <h2 id="hiTitle">יומן אימונים</h2>
+      <button class="icon-btn" value="close" aria-label="סגירה">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </form>
+    <p id="hiMsg" class="hi-msg" role="status" hidden></p>
+    <div id="hiBody" hidden>
+      <div class="hi-who">
+        <select id="hiWho" aria-label="מתאמן"></select>
+        <span id="hiSub"></span>
+        <select id="hiRoom" class="hi-room" aria-label="סינון לפי חדר" hidden></select>
+      </div>
+      <p id="hiLead" class="hi-lead"></p>
+      <div class="hi-tabs" id="hiTabs" role="group" aria-label="מה להשוות">
+        <button type="button" data-m="points" aria-pressed="true">נקודות מאמץ</button>
+        <button type="button" data-m="avgHr" aria-pressed="false">דופק ממוצע</button>
+        <button type="button" data-m="kcal" aria-pressed="false">קלוריות</button>
+        <button type="button" data-m="hard" aria-pressed="false">זמן באזורים 3–5</button>
+      </div>
+      <div id="hiChart" class="hi-chart"></div>
+      <div class="hi-scroll">
+        <table class="hi-table" id="hiTable">
+          <thead><tr><th>תאריך</th><th>חדר</th><th>משך</th><th>נקודות</th><th>דופק ממוצע</th><th>שיא</th><th>קלוריות</th><th>חלוקה לאזורים</th><th>מול הקודם</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <button type="button" id="hiDelete" class="hi-del">מחיקת כל ההיסטוריה של המתאמן</button>
+    </div>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="sTitle">
+    <form method="dialog" class="s-form" id="settingsForm">
+      <h2 id="sTitle">הגדרות</h2>
+
+      <div class="s-row">
+        <label class="field" data-only="demo">
+          <span>מהירות הדגמה</span>
+          <select id="speedIn">
+            <option value="1">רגילה</option>
+            <option value="5">פי 5</option>
+            <option value="20">פי 20</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>מיקום הדירוג</span>
+          <select id="layoutIn">
+            <option value="ref">בצד ימין</option>
+            <option value="rtl">בצד שמאל</option>
+          </select>
+        </label>
+      </div>
+
+      <div data-only="demo">
+        <h3>מתאמנים בהדגמה</h3>
+        <p class="hint">הדופק המקסימלי ואזורי הדופק נקבעים לפי הגיל שמוזן כאן, ברגע שלוחצים "התחל אימון".</p>
+        <div class="roster-wrap">
+          <table class="roster" id="rosterTable">
+            <thead><tr><th>משתתף</th><th>שם</th><th>גיל</th><th>משקל (ק"ג)</th><th>דופק מקס'</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div data-only="live">
+        <h3>מתאמנים ושעונים</h3>
+        <label class="field equip-field">
+          <span>סוג הצמידים</span>
+          <select id="equipIn">
+            <option value="personal">צמיד אישי: לכל מתאמן שעון משלו</option>
+            <option value="studio">צמידי סטודיו: משייכים צמיד למתאמן בכל אימון</option>
+          </select>
+        </label>
+        <p class="hint" id="equipHint"></p>
+        <p class="hint">אזורי הדופק נקבעים לפי הגיל, והקלוריות לפי המשקל והמין.</p>
+        <div class="roster-wrap">
+          <table class="roster" id="peopleTable">
+            <thead><tr><th>שם</th><th>גיל</th><th>משקל (ק"ג)</th><th>מין</th><th>דופק מקס'</th><th id="thWatch">שעון</th><th><span class="sr">הסרה</span></th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <p id="peopleEmpty" class="roster-empty" hidden>עדיין אין מתאמנים. מוסיפים מתאמן, או מחברים שעון והמתאמן נוסף מעצמו.</p>
+        </div>
+        <button type="button" id="btnAddPerson" class="ghost add-btn">הוספת מתאמן</button>
+
+        <h3 class="rm-h">חדרים</h3>
+        <p class="hint">לפני כל אימון בוחרים באיזה חדר הוא מתקיים. החדר נשמר עם האימון, וביומן אפשר להשוות בין אימונים באותו חדר.</p>
+        <div id="roomsEditor" class="rooms-editor"></div>
+        <button type="button" id="btnAddRoom" class="ghost add-btn">הוספת חדר</button>
+      </div>
+
+      <div class="s-btns">
+        <button class="primary" value="start" id="btnStart" data-only="demo">התחל אימון</button>
+        <button class="primary" value="save" id="btnSave" data-only="live">שמירה</button>
+        <button class="ghost" value="close">סגירה</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="assign" class="narrow" aria-labelledby="asTitle">
+    <form method="dialog" class="s-form">
+      <h2 id="asTitle"><span id="asTitleA">למי שייך <bdi id="asName"></bdi>?</span><span id="asTitleB" hidden>למי מחברים שעון?</span></h2>
+      <p class="hint" id="asHint" hidden></p>
+      <label class="field" id="asWhoWrap">
+        <span>מתאמן</span>
+        <select id="asWho"></select>
+      </label>
+      <div class="as-new" id="asNew">
+        <label class="field as-wide"><span>שם</span><input type="text" id="asPName" dir="auto" maxlength="24" autocomplete="off"></label>
+        <label class="field"><span>גיל</span><input type="number" id="asAge" min="10" max="95" inputmode="numeric" value="30"></label>
+        <label class="field"><span>משקל (ק"ג)</span><input type="number" id="asWeight" min="30" max="200" inputmode="numeric" value="70"></label>
+        <label class="field"><span>מין</span><select id="asSex"><option value="f">נקבה</option><option value="m">זכר</option></select></label>
+      </div>
+      <div class="s-btns">
+        <button class="primary" value="quick" id="asQuick" hidden></button>
+        <button class="primary" value="ok" id="asOk">שמירה</button>
+        <button class="ghost" value="cancel">ביטול</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirmHr" class="narrow" aria-labelledby="chTitle">
+    <form method="dialog" class="s-form">
+      <h2 id="chTitle">זה המכשיר של <bdi id="chWho"></bdi>?</h2>
+      <div class="ch-hr"><b id="chBpm" class="num">--</b><small>דופק</small></div>
+      <p class="hint">המכשיר שחובר: <bdi id="chDev"></bdi>. הדופק כאן צריך להיות כמו המספר שמופיע במכשיר עצמו (השעון או הטלפון). אם המספר שונה, זה מכשיר אחר.</p>
+      <div class="s-btns">
+        <button class="primary" value="ok">כן, זה נכון</button>
+        <button class="ghost" value="again">לא, בוחרים מכשיר אחר</button>
+        <button class="ghost" value="cancel">ביטול</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="checkin" class="checkin" aria-labelledby="ciTitle">
+    <div class="ci-head">
+      <div>
+        <h2 id="ciTitle">שיוך שעונים למתאמנים</h2>
+        <p class="d-sub">בוחרים מתאמן ומקרבים את השעון שלו אל המחשב: השעון הקרוב ביותר מזוהה ומשויך מעצמו. אפשר גם ללחוץ "שייך" ליד שעון, או לראות איזה שעון זה לפי הדופק שלו.</p>
+      </div>
+      <div class="ci-head-actions">
+        <span class="ci-count"><b id="ciCount" class="num"></b><small>מתאמנים עם שעון</small></span>
+        <button type="button" class="primary" id="ciDone">סיום</button>
+      </div>
+    </div>
+    <p id="ciOffline" class="help-warn" hidden>הגשר המקומי לא פועל, ולכן אי אפשר לראות את כל השעונים שמשדרים. מפעילים את start_bridge.bat, או מחברים שעון אחד דרך הדפדפן (הקישור למטה).</p>
+    <p id="ciMsg" class="ci-msg" role="status" aria-live="polite"></p>
+    <div class="ci-body">
+      <section class="ci-people" aria-labelledby="ciPeopleH">
+        <h3 id="ciPeopleH">מתאמנים</h3>
+        <p id="ciPeopleEmpty" class="hint" hidden>עדיין אין מתאמנים. מוסיפים שם למטה.</p>
+        <ul id="ciPeople" class="ci-plist"></ul>
+        <form id="ciAddForm" class="ci-add" autocomplete="off">
+          <input id="ciAddName" type="text" maxlength="24" dir="auto" placeholder="הוספת מתאמן" aria-label="שם מתאמן חדש">
+          <button class="mini-btn" type="submit">הוספה</button>
+        </form>
+      </section>
+      <section class="ci-devs" aria-labelledby="ciDevsH">
+        <div class="ci-devs-head">
+          <h3 id="ciDevsH">שעונים בסביבה</h3>
+          <label class="ci-tap"><input type="checkbox" id="ciTap" checked> שיוך אוטומטי כשמקרבים שעון למחשב</label>
+        </div>
+        <p id="ciDevsEmpty" class="roster-empty" hidden>לא נמצאו שעונים. מדליקים את השעונים ומפעילים בהם שידור דופק, ואחרי כמה שניות הם יופיעו כאן.</p>
+        <div id="ciDevs" class="ci-devs-list"></div>
+        <button type="button" class="link-btn" id="ciWeb">השעון לא ברשימה? חיבור דרך הדפדפן (שעון אחד בכל פעם)</button>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="rooms" class="narrow" aria-labelledby="rmTitle">
+    <form method="dialog" class="s-form">
+      <h2 id="rmTitle">באיזה חדר האימון?</h2>
+      <div id="rmList" class="rm-list" role="group" aria-labelledby="rmTitle"></div>
+      <p class="hint">אפשר להוסיף חדרים ולשנות שמות בהגדרות.</p>
+      <div class="s-btns"><button class="ghost" value="cancel">סגירה</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="bracelets" class="hist" aria-labelledby="brTitle">
+    <form method="dialog" class="s-form" id="brForm">
+      <div class="d-head">
+        <div>
+          <h2 id="brTitle">מי עונד איזה צמיד</h2>
+          <p class="d-sub">לכל צמיד מספר קבוע. בוחרים לכל צמיד את המתאמן של האימון הזה, וההיסטוריה נשמרת למתאמן.</p>
+        </div>
+      </div>
+      <div id="brList" class="br-list"></div>
+      <p id="brEmpty" class="roster-empty" hidden>אין צמידים מחוברים. לוחצים על "חיבור צמיד נוסף" ובוחרים צמיד מהרשימה של הדפדפן.</p>
+      <p id="brAway" class="hint" hidden></p>
+      <p id="brErr" class="br-err" role="alert" hidden></p>
+      <div class="s-btns">
+        <button type="button" class="primary" id="brOk">התחלה</button>
+        <button type="button" class="ghost" id="brConnect">חיבור צמיד נוסף</button>
+        <button class="ghost" value="cancel">סגירה</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="help" aria-labelledby="hTitle">
+    <form method="dialog" class="d-head">
+      <h2 id="hTitle">איך מחברים שעון</h2>
+      <button class="icon-btn" value="close" aria-label="סגירה">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </form>
+    <p id="helpUnsupported" class="help-warn" hidden>הדפדפן הזה לא תומך בחיבור Bluetooth. פותחים את האתר ב-Chrome או ב-Edge, במחשב או בטלפון אנדרואיד.</p>
+    <ol class="help-steps">
+      <li><b>מפעילים בשעון שידור דופק.</b> השעון צריך לשדר את הדופק ב-Bluetooth כמו רצועת דופק רגילה.</li>
+      <li><b>לוחצים כאן על "חיבור שעון"</b> ובוחרים את השעון מהרשימה שהדפדפן מציג.</li>
+      <li><b>משייכים את השעון למתאמן.</b> בפעם הבאה אותו שעון ישויך אליו מעצמו.</li>
+    </ol>
+    <h3>איפה מפעילים שידור דופק</h3>
+    <dl class="help-brands">
+      <div><dt>Garmin</dt><dd>בתפריט השעון: חיישנים ואביזרים, דופק בפרק כף היד, "שידור דופק" (Broadcast Heart Rate).</dd></div>
+      <div><dt>Polar</dt><dd>בהגדרות השעון או בתחילת אימון: "שיתוף דופק עם מכשירים אחרים".</dd></div>
+      <div><dt>Coros</dt><dd>בהגדרות השעון: שידור דופק (HR Broadcast).</dd></div>
+      <div><dt>Suunto, Amazfit, Xiaomi, Huawei</dt><dd>בחלק מהדגמים יש "שידור דופק" בהגדרות השעון או באפליקציה. לא בכל דגם.</dd></div>
+      <div><dt>רצועות דופק</dt><dd>רצועות חזה וזרוע (Polar, Wahoo, Garmin ועוד) משדרות כל עוד הן על הגוף, בלי הגדרה.</dd></div>
+      <div><dt>אייפון</dt><dd>אפליקציה באייפון שמשדרת דופק ב-Bluetooth (BLE) מופיעה ברשימה כמו רצועה. אם אין לה שם, היא תופיע בשם "מכשיר" עם ארבעה תווים, והשם האמיתי נקרא ממנה אחרי החיבור כשהיא מוסרת אותו. שני אייפונים מקבלים תווים שונים, כך אפשר להבדיל ביניהם בשיוך למתאמן. אייפון מחליף את כתובת ה-Bluetooth שלו מדי פעם בכוונה (פרטיות), ולכן אין לו מספר זיהוי קבוע כמו לשעון או לרצועה. כדי לזהות: מקרבים את הטלפון למחשב ובוחרים את המכשיר עם עוצמת האות המלאה, ובשלב האימות משווים את הדופק שמופיע בלוח למספר שבטלפון.</dd></div>
+      <div><dt>Samsung Galaxy Watch</dt><dd>אין בו שידור דופק מובנה ואין אפליקציה רשמית שעושה את זה. נשארות שתי דרכים: אפליקציית צד שלישי לשעון שמשדרת דופק ב-Bluetooth (לא נבדקה כאן), או רצועת דופק.</dd></div>
+      <div><dt>Apple Watch, Fitbit</dt><dd>לא משדרים דופק בתקן הזה בעצמם. צריך אפליקציית עזר שמשדרת את הדופק, או רצועת דופק.</dd></div>
+    </dl>
+    <h3>צמידי סטודיו</h3>
+    <p class="hint">בהגדרות אפשר לעבור ל"צמידי סטודיו". כל צמיד מקבל מספר קבוע ("צמיד 1", "צמיד 2") לפי המזהה של Bluetooth, ובתחילת כל אימון בוחרים מי עונד איזה צמיד. אפשר להחליף את המספר בשם משלכם בחלון "שיוך צמידים".</p>
+    <p class="hint">השעון לא ברשימה? מוודאים שהשידור פועל ושהשעון לא מחובר כרגע למכשיר אחר, ואז לוחצים על "הצגת כל המכשירים" שמופיע אחרי שסוגרים את הרשימה.</p>
+  </dialog>
+
+  <script src="js/core.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/ble.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
